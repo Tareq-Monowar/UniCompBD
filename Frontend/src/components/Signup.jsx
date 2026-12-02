@@ -1,3 +1,4 @@
+
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
@@ -6,6 +7,7 @@ function Signup() {
   const navigate = useNavigate()
 
   const [name, setName] = useState('')
+  const [university, setUniversity] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -14,11 +16,15 @@ function Signup() {
 
   const onSubmitHandler = async (e) => {
     e.preventDefault()
-
     setMessage('')
 
     if (password !== confirmPassword) {
       setMessage('Passwords do not match.')
+      return
+    }
+
+    if (password.length < 8) {
+      setMessage('Password must be at least 8 characters long.')
       return
     }
 
@@ -27,23 +33,23 @@ function Signup() {
     // Backend registration will be added later
     console.log({
       name,
+      university,
       email,
       password,
     })
 
-    // Temporary simulation
     setTimeout(() => {
       setLoading(false)
-      setMessage('Registration functionality will be connected to the backend soon.')
+      setMessage(
+        'Registration functionality will be connected to the backend soon.'
+      )
     }, 1000)
   }
 
   return (
     <div className="flex min-h-[calc(100vh-64px)] items-center justify-center bg-gray-50 px-4 py-12">
-
       <div className="relative w-full max-w-md rounded-2xl bg-white p-8 shadow-lg">
 
-        {/* Close Button */}
         <button
           type="button"
           onClick={() => navigate('/')}
@@ -55,7 +61,6 @@ function Signup() {
 
         {/* Heading */}
         <div className="mb-7 text-center">
-
           <h1 className="text-2xl font-bold text-gray-900">
             UniComp<span className="text-blue-600">BD</span>
           </h1>
@@ -63,7 +68,6 @@ function Signup() {
           <p className="mt-2 text-sm text-gray-500">
             Create your student account
           </p>
-
         </div>
 
         <h2 className="mb-6 text-center text-xl font-semibold text-gray-900">
@@ -72,9 +76,8 @@ function Signup() {
 
         <form onSubmit={onSubmitHandler}>
 
-          {/* Name */}
+          {/* Full Name */}
           <div className="mb-4">
-
             <label
               htmlFor="name"
               className="mb-2 block text-sm font-medium text-gray-700"
@@ -91,12 +94,30 @@ function Signup() {
               className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               required
             />
-
           </div>
 
-          {/* Email */}
+          {/* University Name */}
           <div className="mb-4">
+            <label
+              htmlFor="university"
+              className="mb-2 block text-sm font-medium text-gray-700"
+            >
+              University Name
+            </label>
 
+            <input
+              id="university"
+              type="text"
+              placeholder="Enter your university name"
+              value={university}
+              onChange={(e) => setUniversity(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              required
+            />
+          </div>
+
+          {/* University Email */}
+          <div className="mb-4">
             <label
               htmlFor="signup-email"
               className="mb-2 block text-sm font-medium text-gray-700"
@@ -107,18 +128,16 @@ function Signup() {
             <input
               id="signup-email"
               type="email"
-              placeholder="example@university.edu"
+              placeholder="example@student.university.edu"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               required
             />
-
           </div>
 
           {/* Password */}
           <div className="mb-4">
-
             <label
               htmlFor="signup-password"
               className="mb-2 block text-sm font-medium text-gray-700"
@@ -132,15 +151,14 @@ function Signup() {
               placeholder="Create a password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              minLength={8}
               className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               required
             />
-
           </div>
 
           {/* Confirm Password */}
-          <div className="mb-4">
-
+          <div className="mb-5">
             <label
               htmlFor="confirm-password"
               className="mb-2 block text-sm font-medium text-gray-700"
@@ -154,10 +172,10 @@ function Signup() {
               placeholder="Confirm your password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
+              minLength={8}
               className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               required
             />
-
           </div>
 
           {/* Message */}
@@ -188,9 +206,7 @@ function Signup() {
           </p>
 
         </form>
-
       </div>
-
     </div>
   )
 }
