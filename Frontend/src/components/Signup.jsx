@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
 
@@ -8,15 +8,39 @@ function Signup() {
 
   const [name, setName] = useState('')
   const [university, setUniversity] = useState('')
+  const [universities, setUniversities] = useState([])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [message, setMessage] = useState('')
+  const [messageType, setMessageType] = useState('error')
   const [loading, setLoading] = useState(false)
+
+  // Load universities from localStorage
+  useEffect(() => {
+    try {
+      const savedUniversities = JSON.parse(
+        localStorage.getItem('universities')
+      )
+
+      if (Array.isArray(savedUniversities)) {
+        setUniversities(savedUniversities)
+      }
+    } catch {
+      setUniversities([])
+    }
+  }, [])
 
   const onSubmitHandler = async (e) => {
     e.preventDefault()
+
     setMessage('')
+    setMessageType('error')
+
+    if (!name.trim() || !university || !email.trim()) {
+      setMessage('Please fill in all required fields.')
+      return
+    }
 
     if (password !== confirmPassword) {
       setMessage('Passwords do not match.')
@@ -28,20 +52,44 @@ function Signup() {
       return
     }
 
+    const selectedUniversity = universities.find(
+      (item) => String(item.id) === university
+    )
+
+    if (!selectedUniversity) {
+      setMessage('Please select a valid university.')
+      return
+    }
+
+    // Validate university email domain
+    const emailDomain = email.trim().toLowerCase().split('@')[1]
+
+    const validDomains = selectedUniversity.emailDomains || []
+
+    if (!emailDomain || !validDomains.includes(emailDomain)) {
+      setMessage(
+        `Please use a valid ${selectedUniversity.shortName} university email.`
+      )
+      return
+    }
+
     setLoading(true)
 
-    // Backend registration will be added later
-    console.log({
-      name,
-      university,
-      email,
-      password,
-    })
+    // Demo registration data
+    const userData = {
+      name: name.trim(),
+      university: selectedUniversity.name,
+      email: email.trim().toLowerCase(),
+    }
 
+    console.log('Registration Data:', userData)
+
+    // Backend registration will be added later
     setTimeout(() => {
       setLoading(false)
+      setMessageType('success')
       setMessage(
-        'Registration functionality will be connected to the backend soon.'
+        'Your registration details are valid. Backend registration will be connected later.'
       )
     }, 1000)
   }
@@ -50,6 +98,7 @@ function Signup() {
     <div className="flex min-h-[calc(100vh-64px)] items-center justify-center bg-gray-50 px-4 py-12">
       <div className="relative w-full max-w-md rounded-2xl bg-white p-8 shadow-lg">
 
+        {/* Close Button */}
         <button
           type="button"
           onClick={() => navigate('/')}
@@ -96,7 +145,7 @@ function Signup() {
             />
           </div>
 
-          {/* University Name */}
+          {/* University */}
           <div className="mb-4">
             <label
               htmlFor="university"
@@ -105,15 +154,27 @@ function Signup() {
               University Name
             </label>
 
-            <input
+            <select
               id="university"
-              type="text"
-              placeholder="Enter your university name"
               value={university}
               onChange={(e) => setUniversity(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               required
-            />
+            >
+              <option value="">Select your university</option>
+
+              {universities.map((item) => (
+                <option key={item.id} value={String(item.id)}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+
+            {universities.length === 0 && (
+              <p className="mt-2 text-xs text-red-500">
+                No universities available. Please contact the administrator.
+              </p>
+            )}
           </div>
 
           {/* University Email */}
@@ -128,12 +189,27 @@ function Signup() {
             <input
               id="signup-email"
               type="email"
-              placeholder="example@student.university.edu"
+              placeholder={
+                university
+                  ? `example@${universities.find(
+                      (item) => String(item.id) === university
+                    )?.emailDomains?.[0] || 'university.edu'}`
+                  : 'example@student.university.edu'
+              }
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               required
             />
+
+            {university && (
+              <p className="mt-2 text-xs text-gray-500">
+                Accepted domain(s):{' '}
+                {universities
+                  .find((item) => String(item.id) === university)
+                  ?.emailDomains?.join(', ')}
+              </p>
+            )}
           </div>
 
           {/* Password */}
@@ -180,7 +256,13 @@ function Signup() {
 
           {/* Message */}
           {message && (
-            <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
+            <p
+              className={`mb-4 rounded-lg px-3 py-2 text-sm ${
+                messageType === 'success'
+                  ? 'bg-green-50 text-green-700'
+                  : 'bg-red-50 text-red-600'
+              }`}
+            >
               {message}
             </p>
           )}
@@ -188,7 +270,7 @@ function Signup() {
           {/* Signup Button */}
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || universities.length === 0}
             className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? 'Creating Account...' : 'Create Account'}

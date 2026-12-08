@@ -1,6 +1,7 @@
 
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import Logout from '../components/Logout'
 import {
   LayoutDashboard,
   CalendarDays,
@@ -127,16 +128,7 @@ function StudentLayout() {
         </nav>
 
         {/* Logout */}
-        <div className="border-t p-4">
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium text-red-600 transition hover:bg-red-50"
-          >
-            <LogOut className="h-5 w-5" />
-            Sign Out
-          </button>
-        </div>
+        <Logout />
       </aside>
 
       {/* Main Area */}
