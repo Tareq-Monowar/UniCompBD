@@ -16,6 +16,7 @@ import EventDetails from './pages/EventDetails'
 import StudentDashboard from './pages/Student/StudentDashboard'
 import MyEvents from './pages/Student/MyEvents'
 import StudentProfile from './pages/Student/StudentProfile'
+import NotificationSettings from './pages/Student/NotificationSettings'
 import SubmitEvent from './pages/SubmitEvent'
 
 // Admin Pages
@@ -23,6 +24,7 @@ import AdminDashboard from './pages/Admin/AdminDashboard'
 import ManageEvents from './pages/Admin/ManageEvents'
 import ManageUsers from './pages/Admin/ManageUsers'
 import ManageCategories from './pages/Admin/ManageCategories'
+import ManageUniversities from './pages/Admin/ManageUniversities'
 
 // Authentication
 import Login from './components/Login'
@@ -35,82 +37,61 @@ function App() {
 
         {/* Public Routes */}
         <Route element={<PublicLayout />}>
-          <Route path="/" element={<Home />} />
-          <Route path="/events" element={<Events />} />
-          <Route path="/events/:id" element={<EventDetails />} />
-          <Route path="/about" element={<About />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<Signup />} />
-
-          {/* Redirect Submit Event */}
-          <Route
-            path="/submit-event"
-            element={<Navigate to="/student/submit-event" replace />}
-          />
+          <Route path='/' element={<Home />} />
+          <Route path='/events' element={<Events />} />
+          <Route path='/events/:id' element={<EventDetails />} />
+          <Route path='/submit-event' element={<SubmitEvent />} />
+          <Route path='/about' element={<About />} />
+          <Route path='/login' element={<Login />} />
+          <Route path='/signup' element={<Signup />} />
         </Route>
 
         {/* Student Routes */}
-        <Route path="/student" element={<StudentLayout />}>
+        <Route path='/student' element={<StudentLayout />}>
           <Route
             index
-            element={<Navigate to="dashboard" replace />}
+            element={<Navigate to='dashboard' replace />}
           />
 
-          <Route
-            path="dashboard"
-            element={<StudentDashboard />}
-          />
+          <Route path='dashboard' element={<StudentDashboard />} />
 
-          <Route
-            path="my-events"
-            element={<MyEvents />}
-          />
+          {/* Browse Events */}
+          <Route path='events' element={<Events />} />
+          <Route path='events/:id' element={<EventDetails />} />
 
-          <Route
-            path="submit-event"
-            element={<SubmitEvent />}
-          />
-
-          <Route
-            path="profile"
-            element={<StudentProfile />}
-          />
+          <Route path='my-events' element={<MyEvents />} />
+          <Route path='submit-event' element={<SubmitEvent />} />
+          <Route path='notifications' element={<NotificationSettings />} />
+          <Route path='profile' element={<StudentProfile />} />
         </Route>
 
         {/* Admin Routes */}
-        <Route path="/admin" element={<AdminLayout />}>
+        <Route path='/admin' element={<AdminLayout />}>
           <Route
             index
-            element={<Navigate to="dashboard" replace />}
+            element={<Navigate to='dashboard' replace />}
           />
 
-          <Route
-            path="dashboard"
-            element={<AdminDashboard />}
-          />
+          <Route path='dashboard' element={<AdminDashboard />} />
 
-          <Route
-            path="events"
-            element={<ManageEvents />}
-          />
+          {/* Browse Events */}
+          <Route path='events' element={<Events />} />
+          <Route path='events/:id' element={<EventDetails />} />
 
-          <Route
-            path="users"
-            element={<ManageUsers />}
-          />
+          {/* Manage Events */}
+          <Route path='manage-events' element={<ManageEvents />} />
 
-          <Route
-            path="categories"
-            element={<ManageCategories />}
-          />
+          <Route path='users' element={<ManageUsers />} />
+          <Route path='categories' element={<ManageCategories />} />
+          <Route path='universities' element={<ManageUniversities />} />
         </Route>
 
         {/* 404 Not Found */}
         <Route
-          path="*"
+          path='*'
           element={
-            <div className="flex min-h-screen items-center justify-center">
-              <h1 className="text-3xl font-bold text-gray-800">
+            <div className='flex min-h-screen items-center justify-center'>
+              <h1 className='text-3xl font-bold text-gray-800'>
                 404 - Page Not Found
               </h1>
             </div>

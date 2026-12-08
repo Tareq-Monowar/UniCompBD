@@ -65,12 +65,22 @@ function SubmitEvent() {
     */
 
     const token = localStorage.getItem('token')
+    const role = localStorage.getItem('role')
 
     // Guest → Login
-    if (!token) {
-      navigate('/login')
-      return
-    }
+   if (!token) {
+    navigate('/login', {
+      state: { from: '/student/submit-event' },
+    })
+    return
+  }
+
+  // Only students can submit events
+  if (role !== 'Student') {
+    setMessage('Only students are allowed to submit events.')
+    return
+  }
+
 
     setLoading(true)
 

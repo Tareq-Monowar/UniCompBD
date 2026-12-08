@@ -21,11 +21,7 @@ function Navbar() {
     {
       name: 'About',
       path: '/about',
-    },
-    {
-      name: 'Myevents',
-      path: '/my-events'
-    },
+    }
   ]
 
   const getNavLinkClass = ({ isActive }) =>

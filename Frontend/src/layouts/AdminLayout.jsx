@@ -1,4 +1,5 @@
 
+import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -9,8 +10,9 @@ import {
   ShieldCheck,
   Menu,
   X,
+  Building2,
+  ClipboardList,
 } from 'lucide-react'
-import { useState } from 'react'
 
 function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -23,9 +25,14 @@ function AdminLayout() {
       icon: LayoutDashboard,
     },
     {
-      name: 'Manage Events',
+      name: 'Browse Events',
       path: '/admin/events',
       icon: CalendarDays,
+    },
+    {
+      name: 'Manage Events',
+      path: '/admin/manage-events',
+      icon: ClipboardList,
     },
     {
       name: 'Manage Users',
@@ -37,11 +44,20 @@ function AdminLayout() {
       path: '/admin/categories',
       icon: Tags,
     },
+    {
+      name: 'Universities',
+      path: '/admin/universities',
+      icon: Building2,
+    },
   ]
 
   const handleLogout = () => {
-    // Auth context connect korar por ekhane logout function call korbe
-    navigate('/login')
+    localStorage.removeItem('token')
+    localStorage.removeItem('role')
+    localStorage.removeItem('user')
+
+    setSidebarOpen(false)
+    navigate('/login', { replace: true })
   }
 
   return (
@@ -65,21 +81,24 @@ function AdminLayout() {
         <div className="flex h-20 items-center justify-between border-b px-6">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-8 w-8 text-green-600" />
+
             <span className="text-xl font-bold text-gray-900">
-              UniCompBD
+              UniComp<span className="text-blue-600">BD</span>
             </span>
           </div>
 
           <button
+            type="button"
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden"
+            className="rounded-lg p-2 hover:bg-gray-100 lg:hidden"
+            aria-label="Close sidebar"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 space-y-2 p-4">
+        <nav className="flex-1 space-y-2 overflow-y-auto p-4">
           <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
             Administration
           </p>
@@ -91,6 +110,7 @@ function AdminLayout() {
               <NavLink
                 key={item.path}
                 to={item.path}
+                end
                 onClick={() => setSidebarOpen(false)}
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition ${
@@ -110,6 +130,7 @@ function AdminLayout() {
         {/* Logout */}
         <div className="border-t p-4">
           <button
+            type="button"
             onClick={handleLogout}
             className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium text-red-600 transition hover:bg-red-50"
           >
@@ -126,8 +147,10 @@ function AdminLayout() {
         <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-gray-200 bg-white px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <button
+              type="button"
               onClick={() => setSidebarOpen(true)}
               className="rounded-lg p-2 hover:bg-gray-100 lg:hidden"
+              aria-label="Open sidebar"
             >
               <Menu className="h-6 w-6" />
             </button>
@@ -136,6 +159,7 @@ function AdminLayout() {
               <h1 className="text-lg font-bold text-gray-900">
                 Admin Panel
               </h1>
+
               <p className="hidden text-xs text-gray-500 sm:block">
                 Manage UniCompBD platform
               </p>
@@ -147,6 +171,7 @@ function AdminLayout() {
               <p className="text-sm font-semibold text-gray-800">
                 Admin Name
               </p>
+
               <p className="text-xs text-green-600">
                 Administrator
               </p>
