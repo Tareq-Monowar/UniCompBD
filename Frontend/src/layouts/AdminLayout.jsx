@@ -1,13 +1,12 @@
 
 import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 import Logout from '../components/Logout'
 import {
   LayoutDashboard,
   CalendarDays,
   Users,
   Tags,
-  LogOut,
   ShieldCheck,
   Menu,
   X,
@@ -17,7 +16,6 @@ import {
 
 function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const navigate = useNavigate()
 
   const navItems = [
     {
@@ -28,6 +26,11 @@ function AdminLayout() {
     {
       name: 'Browse Events',
       path: '/admin/events',
+      icon: CalendarDays,
+    },
+    {
+      name: 'Calendar',
+      path: '/admin/calendar',
       icon: CalendarDays,
     },
     {
@@ -52,22 +55,12 @@ function AdminLayout() {
     },
   ]
 
-  const handleLogout = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('role')
-    localStorage.removeItem('user')
-
-    setSidebarOpen(false)
-    navigate('/login', { replace: true })
-  }
-
   return (
-    <div className="flex min-h-screen bg-gray-50">
-
+    <div className='flex min-h-screen bg-gray-50'>
       {/* Mobile Overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+          className='fixed inset-0 z-40 bg-black/40 lg:hidden'
           onClick={() => setSidebarOpen(false)}
         />
       )}
@@ -79,28 +72,28 @@ function AdminLayout() {
         }`}
       >
         {/* Logo */}
-        <div className="flex h-20 items-center justify-between border-b px-6">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-8 w-8 text-green-600" />
+        <div className='flex h-20 items-center justify-between border-b px-6'>
+          <div className='flex items-center gap-2'>
+            <ShieldCheck className='h-8 w-8 text-green-600' />
 
-            <span className="text-xl font-bold text-gray-900">
-              UniComp<span className="text-blue-600">BD</span>
+            <span className='text-xl font-bold text-gray-900'>
+              UniComp<span className='text-blue-600'>BD</span>
             </span>
           </div>
 
           <button
-            type="button"
+            type='button'
             onClick={() => setSidebarOpen(false)}
-            className="rounded-lg p-2 hover:bg-gray-100 lg:hidden"
-            aria-label="Close sidebar"
+            className='rounded-lg p-2 hover:bg-gray-100 lg:hidden'
+            aria-label='Close sidebar'
           >
-            <X className="h-5 w-5" />
+            <X className='h-5 w-5' />
           </button>
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 space-y-2 overflow-y-auto p-4">
-          <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
+        <nav className='flex-1 space-y-2 overflow-y-auto p-4'>
+          <p className='mb-4 px-3 text-xs font-semibold uppercase tracking-wider text-gray-400'>
             Administration
           </p>
 
@@ -121,7 +114,7 @@ function AdminLayout() {
                   }`
                 }
               >
-                <Icon className="h-5 w-5" />
+                <Icon className='h-5 w-5' />
                 {item.name}
               </NavLink>
             )
@@ -129,58 +122,57 @@ function AdminLayout() {
         </nav>
 
         {/* Logout */}
-        <Logout />
-        
+        <div className='border-t border-gray-200 p-4'>
+          <Logout />
+        </div>
       </aside>
 
       {/* Main Area */}
-      <div className="min-w-0 flex-1">
-
+      <div className='min-w-0 flex-1'>
         {/* Topbar */}
-        <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-gray-200 bg-white px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
+        <header className='sticky top-0 z-30 flex h-20 items-center justify-between border-b border-gray-200 bg-white px-4 sm:px-6 lg:px-8'>
+          <div className='flex items-center gap-3'>
             <button
-              type="button"
+              type='button'
               onClick={() => setSidebarOpen(true)}
-              className="rounded-lg p-2 hover:bg-gray-100 lg:hidden"
-              aria-label="Open sidebar"
+              className='rounded-lg p-2 hover:bg-gray-100 lg:hidden'
+              aria-label='Open sidebar'
             >
-              <Menu className="h-6 w-6" />
+              <Menu className='h-6 w-6' />
             </button>
 
             <div>
-              <h1 className="text-lg font-bold text-gray-900">
+              <h1 className='text-lg font-bold text-gray-900'>
                 Admin Panel
               </h1>
 
-              <p className="hidden text-xs text-gray-500 sm:block">
+              <p className='hidden text-xs text-gray-500 sm:block'>
                 Manage UniCompBD platform
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-semibold text-gray-800">
+          <div className='flex items-center gap-3'>
+            <div className='hidden text-right sm:block'>
+              <p className='text-sm font-semibold text-gray-800'>
                 Admin Name
               </p>
 
-              <p className="text-xs text-green-600">
+              <p className='text-xs text-green-600'>
                 Administrator
               </p>
             </div>
 
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100 font-bold text-green-700">
+            <div className='flex h-10 w-10 items-center justify-center rounded-full bg-green-100 font-bold text-green-700'>
               A
             </div>
           </div>
         </header>
 
         {/* Page Content */}
-        <main className="p-4 sm:p-6 lg:p-8">
+        <main className='p-4 sm:p-6 lg:p-8'>
           <Outlet />
         </main>
-
       </div>
     </div>
   )

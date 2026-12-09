@@ -1,8 +1,15 @@
 
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { CalendarDays, Clock, MapPin, Search } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
+import {
+  CalendarDays,
+  Clock,
+  MapPin,
+  Search,
+  Bookmark,
+} from 'lucide-react'
 import events from '../Data/events.json'
+import { useBookmark } from '../context/BookmarkContext'
 
 const categories = [
   'All Categories',
@@ -25,6 +32,20 @@ const universities = [
 ]
 
 function Events() {
+  const location = useLocation()
+
+  const { isSaved, toggleBookmark } = useBookmark()
+
+  const role = localStorage.getItem('role')
+  const token = localStorage.getItem('token')
+  const isStudent = token && role === 'Student'
+
+  const basePath = location.pathname.startsWith('/student/')
+    ? '/student'
+    : location.pathname.startsWith('/admin/')
+      ? '/admin'
+      : ''
+
   const [eventType, setEventType] = useState('present')
   const [presentType, setPresentType] = useState('upcoming')
 
@@ -38,11 +59,13 @@ function Events() {
     // Present / Past
     if (eventType === 'present') {
       filtered = filtered.filter(
-        (event) => event.status.toLowerCase() === presentType
+        (event) =>
+          event.status?.toLowerCase() === presentType
       )
     } else {
       filtered = filtered.filter(
-        (event) => event.status.toLowerCase() === 'past'
+        (event) =>
+          event.status?.toLowerCase() === 'past'
       )
     }
 
@@ -60,11 +83,11 @@ function Events() {
       )
     }
 
-    // Search by event title
+    // Search
     if (search.trim()) {
       filtered = filtered.filter(
         (event) =>
-          event.title.toLowerCase().includes(search.toLowerCase())
+          event.title?.toLowerCase().includes(search.toLowerCase())
       )
     }
 
@@ -98,7 +121,6 @@ function Events() {
         {/* Present / Past Tabs */}
         <div className="mb-8 border-b border-gray-200">
           <div className="flex gap-8">
-
             <button
               type="button"
               onClick={() => setEventType('present')}
@@ -122,14 +144,12 @@ function Events() {
             >
               Past Events
             </button>
-
           </div>
         </div>
 
         {/* Ongoing / Upcoming */}
         {eventType === 'present' && (
           <div className="mb-8 flex gap-3">
-
             <button
               type="button"
               onClick={() => setPresentType('ongoing')}
@@ -153,16 +173,13 @@ function Events() {
             >
               Upcoming
             </button>
-
           </div>
         )}
 
         {/* Search / Filters */}
         <div className="mb-8 rounded-xl bg-white p-5 shadow-sm">
-
           <div className="mb-4 flex items-center gap-2">
             <Search className="h-5 w-5 text-gray-500" />
-
             <h2 className="font-semibold text-gray-900">
               Find Events
             </h2>
@@ -170,7 +187,7 @@ function Events() {
 
           <div className="grid gap-4 md:grid-cols-3">
 
-            {/* Search by Title */}
+            {/* Search */}
             <div>
               <label
                 htmlFor="event-search"
@@ -255,34 +272,54 @@ function Events() {
 
         {/* Event Cards */}
         {filteredEvents.length > 0 ? (
-
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
 
             {filteredEvents.map((event) => (
-
               <article
                 key={event.id}
-                className="group rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+                className="group relative rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
               >
 
+                {/* Bookmark Button */}
+                {isStudent && (
+                  <button
+                    type="button"
+                    onClick={() => toggleBookmark(event.id)}
+                    aria-label={
+                      isSaved(event.id)
+                        ? 'Remove bookmark'
+                        : 'Save event'
+                    }
+                    title={
+                      isSaved(event.id)
+                        ? 'Remove from saved events'
+                        : 'Save event'
+                    }
+                    className={`absolute right-4 top-4 rounded-lg p-2 transition ${
+                      isSaved(event.id)
+                        ? 'bg-blue-50 text-blue-600'
+                        : 'bg-gray-50 text-gray-500 hover:bg-blue-50 hover:text-blue-600'
+                    }`}
+                  >
+                    <Bookmark
+                      className="h-5 w-5"
+                      fill={isSaved(event.id) ? 'currentColor' : 'none'}
+                    />
+                  </button>
+                )}
+
                 {/* Date & Time */}
-                <div className="mb-4 flex flex-wrap items-center gap-2 text-sm text-gray-500">
-
+                <div className="mb-4 flex flex-wrap items-center gap-2 pr-10 text-sm text-gray-500">
                   <CalendarDays className="h-4 w-4" />
-
-                  <span>{event.date}</span>
-
+                  <span>{event.date || event.eventDate}</span>
                   <span>•</span>
-
                   <Clock className="h-4 w-4" />
-
                   <span>{event.time}</span>
-
                 </div>
 
                 {/* Title */}
                 <Link
-                  to={`/events/${event.id}`}
+                  to={`${basePath}/events/${event.id}`}
                   className="mb-3 block text-lg font-bold text-gray-900 transition group-hover:text-blue-600"
                 >
                   {event.title}
@@ -298,21 +335,15 @@ function Events() {
                 {/* University */}
                 <div className="flex items-center gap-2 text-sm text-gray-600">
                   <MapPin className="h-4 w-4" />
-
                   <span>{event.university}</span>
                 </div>
 
               </article>
-
             ))}
 
           </div>
-
         ) : (
-
-          /* No Events */
           <div className="rounded-xl bg-white py-16 text-center">
-
             <Search className="mx-auto h-10 w-10 text-gray-300" />
 
             <p className="mt-3 text-gray-500">
@@ -326,9 +357,7 @@ function Events() {
             >
               Clear filters
             </button>
-
           </div>
-
         )}
 
       </main>
