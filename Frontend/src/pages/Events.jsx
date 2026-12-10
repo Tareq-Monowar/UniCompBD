@@ -9,7 +9,7 @@ import {
   Bookmark,
 } from 'lucide-react'
 import events from '../Data/events.json'
-import { useBookmark } from '../context/BookmarkContext'
+
 
 const categories = [
   'All Categories',
@@ -32,20 +32,6 @@ const universities = [
 ]
 
 function Events() {
-  const location = useLocation()
-
-  const { isSaved, toggleBookmark } = useBookmark()
-
-  const role = localStorage.getItem('role')
-  const token = localStorage.getItem('token')
-  const isStudent = token && role === 'Student'
-
-  const basePath = location.pathname.startsWith('/student/')
-    ? '/student'
-    : location.pathname.startsWith('/admin/')
-      ? '/admin'
-      : ''
-
   const [eventType, setEventType] = useState('present')
   const [presentType, setPresentType] = useState('upcoming')
 
@@ -280,34 +266,6 @@ function Events() {
                 className="group relative rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
               >
 
-                {/* Bookmark Button */}
-                {isStudent && (
-                  <button
-                    type="button"
-                    onClick={() => toggleBookmark(event.id)}
-                    aria-label={
-                      isSaved(event.id)
-                        ? 'Remove bookmark'
-                        : 'Save event'
-                    }
-                    title={
-                      isSaved(event.id)
-                        ? 'Remove from saved events'
-                        : 'Save event'
-                    }
-                    className={`absolute right-4 top-4 rounded-lg p-2 transition ${
-                      isSaved(event.id)
-                        ? 'bg-blue-50 text-blue-600'
-                        : 'bg-gray-50 text-gray-500 hover:bg-blue-50 hover:text-blue-600'
-                    }`}
-                  >
-                    <Bookmark
-                      className="h-5 w-5"
-                      fill={isSaved(event.id) ? 'currentColor' : 'none'}
-                    />
-                  </button>
-                )}
-
                 {/* Date & Time */}
                 <div className="mb-4 flex flex-wrap items-center gap-2 pr-10 text-sm text-gray-500">
                   <CalendarDays className="h-4 w-4" />
@@ -319,7 +277,7 @@ function Events() {
 
                 {/* Title */}
                 <Link
-                  to={`${basePath}/events/${event.id}`}
+                  to={`/events/${event.id}`}
                   className="mb-3 block text-lg font-bold text-gray-900 transition group-hover:text-blue-600"
                 >
                   {event.title}

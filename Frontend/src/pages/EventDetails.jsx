@@ -1,8 +1,6 @@
-
-import { Link, useParams, useLocation } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { FaFacebook } from 'react-icons/fa'
 import events from '../Data/events.json'
-import { useBookmark } from '../context/BookmarkContext'
 import {
   ArrowLeft,
   CalendarDays,
@@ -11,25 +9,10 @@ import {
   MapPin,
   Trophy,
   UserRound,
-  Bookmark,
 } from 'lucide-react'
 
 function EventDetails() {
   const { id } = useParams()
-  const location = useLocation()
-
-  const { isSaved, toggleBookmark } = useBookmark()
-
-  const role = localStorage.getItem('role')
-  const token = localStorage.getItem('token')
-  const isStudent = token && role === 'Student'
-
-  const basePath = location.pathname.startsWith('/student/')
-    ? '/student'
-    : location.pathname.startsWith('/admin/')
-      ? '/admin'
-      : ''
-
 
   const event = events.find(
     (item) => String(item.id) === id
@@ -48,7 +31,7 @@ function EventDetails() {
           </p>
 
           <Link
-            to={`${basePath}/events`}
+            to="/events"
             className="mt-6 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -72,7 +55,7 @@ function EventDetails() {
 
         {/* Back Button */}
         <Link
-          to={`${basePath}/events`}
+          to="/events"
           className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-gray-600 transition hover:text-blue-600"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -119,25 +102,6 @@ function EventDetails() {
             <p className="mt-3 text-base font-medium text-gray-600">
               {event.university}
             </p>
-
-            {isStudent && (
-  <button
-    type="button"
-    onClick={() => toggleBookmark(event.id)}
-    className={`mt-5 inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition ${
-      isSaved(event.id)
-        ? 'bg-blue-600 text-white hover:bg-blue-700'
-        : 'border border-gray-300 bg-white text-gray-700 hover:bg-blue-50 hover:text-blue-600'
-    }`}
-  >
-    <Bookmark
-      className="h-4 w-4"
-      fill={isSaved(event.id) ? 'currentColor' : 'none'}
-    />
-
-    {isSaved(event.id) ? 'Saved Event' : 'Save Event'}
-  </button>
-)}
 
             {/* Event Information */}
             <div className="mt-8 grid gap-3 border-y border-gray-200 py-6 sm:grid-cols-2 lg:grid-cols-5">

@@ -7,16 +7,14 @@ import {
   XCircle,
   PlusCircle,
   ArrowRight,
-  Bookmark,
 } from 'lucide-react'
 import events from '../../Data/events.json'
-import { useBookmark } from '../../context/BookmarkContext'
+
 
 function StudentDashboard() {
   // Temporary demo user ID
   const currentUserId = 1
 
-  const { savedEventIds } = useBookmark()
 
   // Get events submitted by the current student
   const myEvents = events.filter(
@@ -106,53 +104,7 @@ function StudentDashboard() {
         </Link>
       </div>
 
-      {/* Quick Access */}
-      <div className='grid gap-4 sm:grid-cols-2'>
-        <Link
-          to='/student/saved-events'
-          className='flex items-center justify-between rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-blue-300 hover:shadow-md'
-        >
-          <div className='flex items-center gap-3'>
-            <div className='rounded-xl bg-blue-100 p-3 text-blue-600'>
-              <Bookmark className='h-6 w-6' />
-            </div>
-
-            <div>
-              <h3 className='font-semibold text-gray-900'>
-                Saved Events
-              </h3>
-              <p className='text-sm text-gray-500'>
-                {savedEventIds.length} saved events
-              </p>
-            </div>
-          </div>
-
-          <ArrowRight className='h-5 w-5 text-gray-400' />
-        </Link>
-
-        <Link
-          to='/student/calendar'
-          className='flex items-center justify-between rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-blue-300 hover:shadow-md'
-        >
-          <div className='flex items-center gap-3'>
-            <div className='rounded-xl bg-purple-100 p-3 text-purple-600'>
-              <CalendarDays className='h-6 w-6' />
-            </div>
-
-            <div>
-              <h3 className='font-semibold text-gray-900'>
-                Event Calendar
-              </h3>
-              <p className='text-sm text-gray-500'>
-                View events by date
-              </p>
-            </div>
-          </div>
-
-          <ArrowRight className='h-5 w-5 text-gray-400' />
-        </Link>
-      </div>
-
+     
       {/* Statistics */}
       <div className='grid gap-5 sm:grid-cols-2 xl:grid-cols-4'>
         {stats.map((stat) => {

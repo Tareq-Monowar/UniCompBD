@@ -1,4 +1,3 @@
-
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 
 // Layouts
@@ -6,14 +5,11 @@ import PublicLayout from './layouts/PublicLayout'
 import StudentLayout from './layouts/StudentLayout'
 import AdminLayout from './layouts/AdminLayout'
 
-
-
 // Public Pages
 import Home from './pages/Home'
 import Events from './pages/Events'
 import About from './pages/About'
 import EventDetails from './pages/EventDetails'
-import Calendar from './pages/Calendar'
 
 // Student Pages
 import StudentDashboard from './pages/Student/StudentDashboard'
@@ -21,7 +17,6 @@ import MyEvents from './pages/Student/MyEvents'
 import StudentProfile from './pages/Student/StudentProfile'
 import NotificationSettings from './pages/Student/NotificationSettings'
 import SubmitEvent from './pages/SubmitEvent'
-import SavedEvents from './pages/Student/SavedEvents'
 
 // Admin Pages
 import AdminDashboard from './pages/Admin/AdminDashboard'
@@ -46,7 +41,6 @@ function App() {
           <Route path='/events/:id' element={<EventDetails />} />
           <Route path='/submit-event' element={<SubmitEvent />} />
           <Route path='/about' element={<About />} />
-          <Route path='/calendar' element={<Calendar />} />
           <Route path='/login' element={<Login />} />
           <Route path='/signup' element={<Signup />} />
         </Route>
@@ -68,8 +62,6 @@ function App() {
           <Route path='submit-event' element={<SubmitEvent />} />
           <Route path='notifications' element={<NotificationSettings />} />
           <Route path='profile' element={<StudentProfile />} />
-          <Route path='saved-events' element={<SavedEvents />} />
-           <Route path='calendar' element={<Calendar />} />
         </Route>
 
         {/* Admin Routes */}
@@ -91,7 +83,6 @@ function App() {
           <Route path='users' element={<ManageUsers />} />
           <Route path='categories' element={<ManageCategories />} />
           <Route path='universities' element={<ManageUniversities />} />
-          <Route path='calendar' element={<Calendar />} />
         </Route>
 
         {/* 404 Not Found */}
