@@ -9,7 +9,6 @@ function StudentProfile() {
     email: 'student@example.com',
     university: 'Shahjalal University of Science and Technology',
     department: 'Software Engineering',
-    studentId: '2022831035',
   })
 
   const [isEditing, setIsEditing] = useState(false)
@@ -158,21 +157,6 @@ function StudentProfile() {
                 type="text"
                 name="department"
                 value={formData.department}
-                onChange={handleChange}
-                disabled={!isEditing}
-                className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500 disabled:bg-gray-50"
-              />
-            </div>
-
-            {/* Student ID */}
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Student ID
-              </label>
-              <input
-                type="text"
-                name="studentId"
-                value={formData.studentId}
                 onChange={handleChange}
                 disabled={!isEditing}
                 className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500 disabled:bg-gray-50"

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
@@ -8,6 +7,7 @@ function Signup() {
 
   const [name, setName] = useState('')
   const [university, setUniversity] = useState('')
+  const [department, setDepartment] = useState('')
   const [universities, setUniversities] = useState([])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -20,7 +20,7 @@ function Signup() {
   useEffect(() => {
     try {
       const savedUniversities = JSON.parse(
-        localStorage.getItem('universities')
+        localStorage.getItem('universities') || '[]'
       )
 
       if (Array.isArray(savedUniversities)) {
@@ -31,13 +31,24 @@ function Signup() {
     }
   }, [])
 
+  const selectedUniversity = universities.find(
+    (item) => String(item.id) === university
+  )
+
   const onSubmitHandler = async (e) => {
     e.preventDefault()
 
     setMessage('')
     setMessageType('error')
 
-    if (!name.trim() || !university || !email.trim()) {
+    if (
+      !name.trim() ||
+      !university ||
+      !department.trim() ||
+      !email.trim() ||
+      !password ||
+      !confirmPassword
+    ) {
       setMessage('Please fill in all required fields.')
       return
     }
@@ -52,10 +63,6 @@ function Signup() {
       return
     }
 
-    const selectedUniversity = universities.find(
-      (item) => String(item.id) === university
-    )
-
     if (!selectedUniversity) {
       setMessage('Please select a valid university.')
       return
@@ -63,12 +70,11 @@ function Signup() {
 
     // Validate university email domain
     const emailDomain = email.trim().toLowerCase().split('@')[1]
-
     const validDomains = selectedUniversity.emailDomains || []
 
     if (!emailDomain || !validDomains.includes(emailDomain)) {
       setMessage(
-        `Please use a valid ${selectedUniversity.shortName} university email.`
+        `Please use a valid ${selectedUniversity.shortName || selectedUniversity.name} university email.`
       )
       return
     }
@@ -79,6 +85,7 @@ function Signup() {
     const userData = {
       name: name.trim(),
       university: selectedUniversity.name,
+      department: department.trim(),
       email: email.trim().toLowerCase(),
     }
 
@@ -157,7 +164,10 @@ function Signup() {
             <select
               id="university"
               value={university}
-              onChange={(e) => setUniversity(e.target.value)}
+              onChange={(e) => {
+                setUniversity(e.target.value)
+                setEmail('')
+              }}
               className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               required
             >
@@ -177,6 +187,26 @@ function Signup() {
             )}
           </div>
 
+          {/* Department Name */}
+          <div className="mb-4">
+            <label
+              htmlFor="department"
+              className="mb-2 block text-sm font-medium text-gray-700"
+            >
+              Department Name
+            </label>
+
+            <input
+              id="department"
+              type="text"
+              placeholder="Enter your department name"
+              value={department}
+              onChange={(e) => setDepartment(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              required
+            />
+          </div>
+
           {/* University Email */}
           <div className="mb-4">
             <label
@@ -190,10 +220,8 @@ function Signup() {
               id="signup-email"
               type="email"
               placeholder={
-                university
-                  ? `example@${universities.find(
-                      (item) => String(item.id) === university
-                    )?.emailDomains?.[0] || 'university.edu'}`
+                selectedUniversity
+                  ? `example@${selectedUniversity.emailDomains?.[0] || 'university.edu'}`
                   : 'example@student.university.edu'
               }
               value={email}
@@ -202,12 +230,10 @@ function Signup() {
               required
             />
 
-            {university && (
+            {selectedUniversity && (
               <p className="mt-2 text-xs text-gray-500">
                 Accepted domain(s):{' '}
-                {universities
-                  .find((item) => String(item.id) === university)
-                  ?.emailDomains?.join(', ')}
+                {selectedUniversity.emailDomains?.join(', ') || 'Not configured'}
               </p>
             )}
           </div>
@@ -257,6 +283,7 @@ function Signup() {
           {/* Message */}
           {message && (
             <p
+              role="alert"
               className={`mb-4 rounded-lg px-3 py-2 text-sm ${
                 messageType === 'success'
                   ? 'bg-green-50 text-green-700'

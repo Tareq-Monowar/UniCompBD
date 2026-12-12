@@ -174,7 +174,7 @@ function AdminDashboard() {
 
         {recentEvents.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[650px] text-left">
+            <table className="w-full min-w-162.5 text-left">
               <thead className="bg-gray-50 text-xs uppercase text-gray-500">
                 <tr>
                   <th className="px-5 py-4 font-semibold">Event</th>
