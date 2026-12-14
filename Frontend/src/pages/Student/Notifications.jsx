@@ -210,11 +210,7 @@ function Notifications() {
                       <Clock className='h-3.5 w-3.5' />
                       {notification.time}
                     </div>
-
-                    <div className='flex items-center gap-1 text-sm font-medium text-blue-600 transition group-hover:gap-2'>
-                      View Event
-                      <ArrowRight className='h-4 w-4' />
-                    </div>
+                    
                   </div>
 
                 </div>

@@ -1,21 +1,43 @@
-import { useState } from 'react'
+
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import Logout from '../components/Logout'
+
 import {
   LayoutDashboard,
   CalendarDays,
   Users,
   Tags,
-  LogOut,
   ShieldCheck,
   Menu,
   X,
   Building2,
   ClipboardList,
+  LogOut,
 } from 'lucide-react'
+
+const API_URL = import.meta.env.VITE_API_URL
+
+function getStoredUser() {
+  try {
+    return JSON.parse(localStorage.getItem('user')) || {}
+  } catch {
+    return {}
+  }
+}
+
+function getInitials(name = 'Admin') {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('')
+}
 
 function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [user, setUser] = useState(getStoredUser)
+
   const navigate = useNavigate()
 
   const navItems = [
@@ -51,6 +73,38 @@ function AdminLayout() {
     },
   ]
 
+  // Fetch latest logged-in user information
+  useEffect(() => {
+    const token = localStorage.getItem('token')
+
+    if (!token) return
+
+    const fetchCurrentUser = async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/auth/me`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        })
+
+        const data = await response.json()
+
+        if (!response.ok || !data.success) return
+
+        const currentUser = data.user || data.data?.user
+
+        if (currentUser) {
+          setUser(currentUser)
+          localStorage.setItem('user', JSON.stringify(currentUser))
+        }
+      } catch (error) {
+        console.error('Failed to fetch admin profile:', error)
+      }
+    }
+
+    fetchCurrentUser()
+  }, [])
+
   const handleLogout = () => {
     localStorage.removeItem('token')
     localStorage.removeItem('role')
@@ -60,13 +114,15 @@ function AdminLayout() {
     navigate('/login', { replace: true })
   }
 
+  const adminName = user?.name || 'Admin Name'
+
   return (
-    <div className="flex min-h-screen bg-gray-50">
+    <div className='flex min-h-screen bg-gray-50'>
 
       {/* Mobile Overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+          className='fixed inset-0 z-40 bg-black/40 lg:hidden'
           onClick={() => setSidebarOpen(false)}
         />
       )}
@@ -78,28 +134,28 @@ function AdminLayout() {
         }`}
       >
         {/* Logo */}
-        <div className="flex h-20 items-center justify-between border-b px-6">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-8 w-8 text-green-600" />
+        <div className='flex h-20 shrink-0 items-center justify-between border-b px-6'>
+          <div className='flex items-center gap-2'>
+            <ShieldCheck className='h-8 w-8 text-green-600' />
 
-            <span className="text-xl font-bold text-gray-900">
-              UniComp<span className="text-blue-600">BD</span>
+            <span className='text-xl font-bold text-gray-900'>
+              UniComp<span className='text-blue-600'>BD</span>
             </span>
           </div>
 
           <button
-            type="button"
+            type='button'
             onClick={() => setSidebarOpen(false)}
-            className="rounded-lg p-2 hover:bg-gray-100 lg:hidden"
-            aria-label="Close sidebar"
+            className='rounded-lg p-2 hover:bg-gray-100 lg:hidden'
+            aria-label='Close sidebar'
           >
-            <X className="h-5 w-5" />
+            <X className='h-5 w-5' />
           </button>
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 space-y-2 overflow-y-auto p-4">
-          <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
+        <nav className='flex-1 space-y-2 overflow-y-auto p-4'>
+          <p className='mb-4 px-3 text-xs font-semibold uppercase tracking-wider text-gray-400'>
             Administration
           </p>
 
@@ -110,7 +166,7 @@ function AdminLayout() {
               <NavLink
                 key={item.path}
                 to={item.path}
-                end
+                end={item.path !== '/admin/events'}
                 onClick={() => setSidebarOpen(false)}
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition ${
@@ -120,7 +176,7 @@ function AdminLayout() {
                   }`
                 }
               >
-                <Icon className="h-5 w-5" />
+                <Icon className='h-5 w-5 shrink-0' />
                 {item.name}
               </NavLink>
             )
@@ -128,55 +184,64 @@ function AdminLayout() {
         </nav>
 
         {/* Logout */}
-        <Logout />
-        
+        <div className='border-t border-gray-200 p-4'>
+          <button
+            type='button'
+            onClick={handleLogout}
+            className='flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium text-red-600 transition hover:bg-red-50'
+          >
+            <LogOut className='h-5 w-5' />
+            Logout
+          </button>
+        </div>
       </aside>
 
       {/* Main Area */}
-      <div className="min-w-0 flex-1">
+      <div className='min-w-0 flex-1'>
 
         {/* Topbar */}
-        <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-gray-200 bg-white px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
+        <header className='sticky top-0 z-30 flex h-20 items-center justify-between border-b border-gray-200 bg-white px-4 sm:px-6 lg:px-8'>
+          <div className='flex items-center gap-3'>
             <button
-              type="button"
+              type='button'
               onClick={() => setSidebarOpen(true)}
-              className="rounded-lg p-2 hover:bg-gray-100 lg:hidden"
-              aria-label="Open sidebar"
+              className='rounded-lg p-2 hover:bg-gray-100 lg:hidden'
+              aria-label='Open sidebar'
             >
-              <Menu className="h-6 w-6" />
+              <Menu className='h-6 w-6' />
             </button>
 
             <div>
-              <h1 className="text-lg font-bold text-gray-900">
+              <h1 className='text-lg font-bold text-gray-900'>
                 Admin Panel
               </h1>
 
-              <p className="hidden text-xs text-gray-500 sm:block">
+              <p className='hidden text-xs text-gray-500 sm:block'>
                 Manage UniCompBD platform
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-semibold text-gray-800">
-                Admin Name
+          {/* Admin Information */}
+          <div className='flex items-center gap-3'>
+            <div className='hidden text-right sm:block'>
+              <p className='text-sm font-semibold text-gray-800'>
+                {adminName}
               </p>
 
-              <p className="text-xs text-green-600">
+              <p className='text-xs text-green-600'>
                 Administrator
               </p>
             </div>
 
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100 font-bold text-green-700">
-              A
+            <div className='flex h-10 w-10 items-center justify-center rounded-full bg-green-100 font-bold text-green-700'>
+              {getInitials(adminName)}
             </div>
           </div>
         </header>
 
         {/* Page Content */}
-        <main className="p-4 sm:p-6 lg:p-8">
+        <main className='p-4 sm:p-6 lg:p-8'>
           <Outlet />
         </main>
 

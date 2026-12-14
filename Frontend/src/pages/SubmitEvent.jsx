@@ -1,552 +1,549 @@
 
-import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { Upload, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ArrowLeft, Upload, X, LoaderCircle } from 'lucide-react'
+
+const API_URL = import.meta.env.VITE_API_URL
 
 const initialFormData = {
-  title: '',
-  description: '',
-  university: '',
-  category: '',
-  venue: '',
-  organizer:'',
-  eventDate: '',
-  registrationStartDate:'',
-  registrationDeadline: '',
-  registrationLink: '',
-  facebookLink: '',
-  contact: '',
+    title: '',
+    description: '',
+    uni_id: '',
+    category_id: '',
+    venue: '',
+    organizer: '',
+    event_date: '',
+    registration_start_date: '',
+    registration_deadline: '',
+    registration_link: '',
+    contact: '',
+    facebook_link: ''
+}
+
+function getList(data, key) {
+    return data[key] || data.data?.[key] || data.data || []
 }
 
 function SubmitEvent() {
-  const navigate = useNavigate()
-  const location = useLocation()
+    const navigate = useNavigate()
+    const location = useLocation()
 
-  const [formData, setFormData] = useState(initialFormData)
-  const [poster, setPoster] = useState(null)
-  const [message, setMessage] = useState('')
-  const [messageType, setMessageType] = useState('success')
-  const [loading, setLoading] = useState(false)
+    const editId = new URLSearchParams(location.search).get('edit')
+    const isEditMode = Boolean(editId)
 
-  const today = new Date().toISOString().split('T')[0]
+    const [formData, setFormData] = useState(initialFormData)
+    const [universities, setUniversities] = useState([])
+    const [categories, setCategories] = useState([])
+    const [poster, setPoster] = useState(null)
+    const [existingPoster, setExistingPoster] = useState('')
+    const [loading, setLoading] = useState(false)
+    const [pageLoading, setPageLoading] = useState(true)
+    const [error, setError] = useState('')
+    const [success, setSuccess] = useState('')
 
-  // Handle input changes
-  const handleChange = (e) => {
-    const { name, value } = e.target
+    useEffect(() => {
+        const loadData = async () => {
+            try {
+                setPageLoading(true)
+                setError('')
 
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }))
-  }
+                const token = localStorage.getItem('token')
 
-  // Handle poster upload
-  const handlePosterChange = (e) => {
-    const file = e.target.files?.[0]
+                if (!token) {
+                    navigate('/login')
+                    return
+                }
 
-    if (!file) return
+                const [universityResponse, categoryResponse] = await Promise.all([
+                    fetch(`${API_URL}/api/universities`),
+                    fetch(`${API_URL}/api/categories`)
+                ])
 
-    const allowedTypes = ['image/png', 'image/jpeg']
-    const maxSize = 5 * 1024 * 1024
+                const universityData = await universityResponse.json()
+                const categoryData = await categoryResponse.json()
 
-    if (!allowedTypes.includes(file.type)) {
-      setMessageType('error')
-      setMessage('Please upload a PNG or JPG image.')
-      e.target.value = ''
-      return
+                if (!universityResponse.ok) {
+                    throw new Error(universityData.message || 'Could not load universities.')
+                }
+
+                if (!categoryResponse.ok) {
+                    throw new Error(categoryData.message || 'Could not load categories.')
+                }
+
+                setUniversities(getList(universityData, 'universities'))
+                setCategories(getList(categoryData, 'categories'))
+
+                if (editId) {
+                    const myEventsResponse = await fetch(
+                        `${API_URL}/api/events/my-events`,
+                        {
+                            headers: {
+                                Authorization: `Bearer ${token}`
+                            }
+                        }
+                    )
+
+                    const myEventsData = await myEventsResponse.json()
+
+                    if (!myEventsResponse.ok) {
+                        throw new Error(myEventsData.message || 'Could not load your events.')
+                    }
+
+                    const myEvents = myEventsData.events || myEventsData.data?.events || []
+
+                    const selectedEvent = myEvents.find(
+                        (event) => String(event.id) === String(editId)
+                    )
+
+                    if (!selectedEvent) {
+                        throw new Error('Event not found or you are not allowed to edit it.')
+                    }
+
+                    setFormData({
+                        title: selectedEvent.title || '',
+                        description: selectedEvent.description || '',
+                        uni_id: String(selectedEvent.uni_id || ''),
+                        category_id: String(selectedEvent.category_id || ''),
+                        venue: selectedEvent.venue || '',
+                        organizer: selectedEvent.organizer || '',
+                        event_date: String(selectedEvent.event_date || '').slice(0, 10),
+                        registration_start_date: String(selectedEvent.registration_start_date || '').slice(0, 10),
+                        registration_deadline: String(selectedEvent.registration_deadline || '').slice(0, 10),
+                        registration_link: selectedEvent.registration_link || '',
+                        contact: selectedEvent.contact || '',
+                        facebook_link: selectedEvent.facebook_link || ''
+                    })
+
+                    setExistingPoster(selectedEvent.poster_url || '')
+                }
+            } catch (err) {
+                setError(err.message)
+            } finally {
+                setPageLoading(false)
+            }
+        }
+
+        loadData()
+    }, [editId, navigate])
+
+    const handleChange = (e) => {
+        const { name, value } = e.target
+
+        setFormData((previous) => ({
+            ...previous,
+            [name]: value
+        }))
     }
 
-    if (file.size > maxSize) {
-      setMessageType('error')
-      setMessage('Poster size must be less than 5 MB.')
-      e.target.value = ''
-      return
+    const handlePosterChange = (e) => {
+        const file = e.target.files?.[0]
+
+        if (!file) return
+
+        if (!['image/jpeg', 'image/png'].includes(file.type)) {
+            setError('Only JPG and PNG images are allowed.')
+            e.target.value = ''
+            return
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+            setError('Poster size must be less than 5 MB.')
+            e.target.value = ''
+            return
+        }
+
+        setError('')
+        setPoster(file)
     }
 
-    setPoster(file)
-    setMessage('')
-  }
+    const handleSubmit = async (e) => {
+        e.preventDefault()
 
-  // Remove poster
-  const removePoster = () => {
-    setPoster(null)
+        setError('')
+        setSuccess('')
 
-    const fileInput = document.getElementById('poster')
+        if (
+            formData.registration_start_date > formData.registration_deadline ||
+            formData.registration_deadline > formData.event_date
+        ) {
+            setError('Date order must be: Registration Start, Registration Deadline, Event Date.')
+            return
+        }
 
-    if (fileInput) {
-      fileInput.value = ''
+        try {
+            setLoading(true)
+
+            const token = localStorage.getItem('token')
+            const body = new FormData()
+
+            Object.entries(formData).forEach(([key, value]) => {
+                body.append(key, value)
+            })
+
+            if (poster) {
+                body.append('poster', poster)
+            }
+
+            const response = await fetch(
+                isEditMode
+                    ? `${API_URL}/api/events/${editId}`
+                    : `${API_URL}/api/events`,
+                {
+                    method: isEditMode ? 'PUT' : 'POST',
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    },
+                    body
+                }
+            )
+
+            const data = await response.json()
+
+            if (!response.ok) {
+                throw new Error(data.message || 'Could not save event.')
+            }
+
+            setSuccess(
+                isEditMode
+                    ? 'Event updated successfully. It is waiting for admin approval.'
+                    : 'Event submitted successfully. It is waiting for admin approval.'
+            )
+
+            if (isEditMode) {
+                setTimeout(() => {
+                    navigate('/student/my-events')
+                }, 1200)
+            } else {
+                setFormData(initialFormData)
+                setPoster(null)
+                setExistingPoster('')
+            }
+        } catch (err) {
+            setError(err.message)
+        } finally {
+            setLoading(false)
+        }
     }
-  }
 
-  // Submit form
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-
-    setMessage('')
-
-    const token = localStorage.getItem('token')
-    const role = localStorage.getItem('role')
-
-    // Guest must login first
-    if (!token) {
-      navigate('/login', {
-        state: {
-          from: location.pathname,
-        },
-      })
-      return
-    }
-
-    // Only students can submit events
-    if (role !== 'Student') {
-      setMessageType('error')
-      setMessage('Only students are allowed to submit events.')
-      return
-    }
-
-    // Date validation
-    if (formData.registrationDeadline > formData.eventDate) {
-      setMessageType('error')
-      setMessage('Registration deadline cannot be after the event date.')
-      return
-    }
-
-    setLoading(true)
-
-    try {
-      const submissionData = {
-        ...formData,
-        tags: formData.tags
-          .split(',')
-          .map((tag) => tag.trim())
-          .filter(Boolean),
-        poster,
-        status: 'Pending',
-      }
-
-      console.log('Event Submission:', submissionData)
-
-      /*
-        Backend API will be connected here later.
-
-        Example:
-
-        const formDataToSend = new FormData()
-
-        Object.entries(formData).forEach(([key, value]) => {
-          formDataToSend.append(key, value)
-        })
-
-        formDataToSend.append('poster', poster)
-
-        await axios.post(
-          '/api/events/submit',
-          formDataToSend,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
+    if (pageLoading) {
+        return (
+            <div className='flex min-h-100 items-center justify-center'>
+                <LoaderCircle className='h-8 w-8 animate-spin text-blue-600' />
+            </div>
         )
-      */
-
-      // Temporary demo submission
-      await new Promise((resolve) => setTimeout(resolve, 1000))
-
-      setMessageType('success')
-      setMessage(
-        'Event submitted successfully. It will be reviewed by an admin.'
-      )
-
-      setFormData(initialFormData)
-      setPoster(null)
-
-      const fileInput = document.getElementById('poster')
-
-      if (fileInput) {
-        fileInput.value = ''
-      }
-    } catch (error) {
-      console.error('Event submission error:', error)
-
-      setMessageType('error')
-      setMessage('Something went wrong. Please try again.')
-    } finally {
-      setLoading(false)
     }
-  }
 
-  return (
-    <div className='min-h-screen bg-gray-50 px-4 py-12'>
-      <div className='mx-auto max-w-4xl'>
-        {/* Page Header */}
-        <div className='mb-8 text-center'>
-          <h1 className='text-3xl font-bold text-gray-900 sm:text-4xl'>
-            Submit an Event
-          </h1>
+    const inputClass =
+        'mt-2 w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
 
-          <p className='mx-auto mt-3 max-w-2xl text-gray-600'>
-            Share a university contest, hackathon, workshop, seminar,
-            fest or other event with the UniCompBD community.
-          </p>
-        </div>
+    return (
+        <div className='mx-auto max-w-4xl px-4 py-8 sm:px-6'>
+            <Link
+                to='/student/my-events'
+                className='mb-6 inline-flex items-center gap-2 text-sm font-medium text-gray-600 hover:text-blue-600'
+            >
+                <ArrowLeft size={18} />
+                Back to My Events
+            </Link>
 
-        {/* Form Card */}
-        <div className='rounded-2xl bg-white p-6 shadow-sm sm:p-8'>
-          <form onSubmit={handleSubmit}>
-            {/* Basic Information */}
             <div className='mb-8'>
-              <h2 className='mb-5 border-b border-gray-200 pb-3 text-xl font-semibold text-gray-900'>
-                Basic Information
-              </h2>
+                <h1 className='text-3xl font-bold text-gray-900'>
+                    {isEditMode ? 'Edit Event' : 'Submit an Event'}
+                </h1>
 
-              <div className='space-y-5'>
-                {/* Title */}
-                <div>
-                  <label htmlFor='title' className='mb-2 block text-sm font-medium text-gray-700'>
-                    Event Title <span className='text-red-500'>*</span>
-                  </label>
-
-                  <input
-                    id='title'
-                    name='title'
-                    type='text'
-                    value={formData.title}
-                    onChange={handleChange}
-                    placeholder='Enter event title'
-                    required
-                    maxLength={150}
-                    className='w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
-                  />
-                </div>
-
-                {/* Description */}
-                <div>
-                  <label htmlFor='description' className='mb-2 block text-sm font-medium text-gray-700'>
-                    Description <span className='text-red-500'>*</span>
-                  </label>
-
-                  <textarea
-                    id='description'
-                    name='description'
-                    value={formData.description}
-                    onChange={handleChange}
-                    placeholder='Describe the event...'
-                    rows={5}
-                    required
-                    maxLength={3000}
-                    className='w-full resize-none rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
-                  />
-                </div>
-
-                {/* University and Category */}
-                <div className='grid gap-5 md:grid-cols-2'>
-                  <div>
-                    <label htmlFor='university' className='mb-2 block text-sm font-medium text-gray-700'>
-                      University <span className='text-red-500'>*</span>
-                    </label>
-
-                    <select
-                      id='university'
-                      name='university'
-                      value={formData.university}
-                      onChange={handleChange}
-                      required
-                      className='w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
-                    >
-                      <option value=''>Select University</option>
-                      <option value='SUST'>Shahjalal University of Science and Technology</option>
-                      <option value='DU'>University of Dhaka</option>
-                      <option value='BUET'>Bangladesh University of Engineering and Technology</option>
-                      <option value='KUET'>Khulna University of Engineering & Technology</option>
-                      <option value='RUET'>Rajshahi University of Engineering & Technology</option>
-                      <option value='CUET'>Chittagong University of Engineering & Technology</option>
-                      <option value='Other'>Other</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label htmlFor='category' className='mb-2 block text-sm font-medium text-gray-700'>
-                      Category <span className='text-red-500'>*</span>
-                    </label>
-
-                    <select
-                      id='category'
-                      name='category'
-                      value={formData.category}
-                      onChange={handleChange}
-                      required
-                      className='w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
-                    >
-                      <option value=''>Select Category</option>
-                      <option value='Programming Contest'>Programming Contest</option>
-                      <option value='Hackathon'>Hackathon</option>
-                      <option value='Datathon'>Datathon</option>
-                      <option value='CTF'>CTF</option>
-                      <option value='AI Competition'>AI Competition</option>
-                      <option value='Olympiad'>Olympiad</option>
-                      <option value='Workshop'>Workshop</option>
-                      <option value='Seminar'>Seminar</option>
-                      <option value='Conference'>Conference</option>
-                      <option value='Research Competition'>Research Competition</option>
-                      <option value='Festival'>Festival</option>
-                      <option value='Other'>Other</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
+                <p className='mt-2 text-gray-500'>
+                    {isEditMode
+                        ? 'Update your event information.'
+                        : 'Share your university event with students across Bangladesh.'}
+                </p>
             </div>
 
-            {/* Event Information */}
-            <div className='mb-8'>
-              <h2 className='mb-5 border-b border-gray-200 pb-3 text-xl font-semibold text-gray-900'>
-                Event Information
-              </h2>
-
-              <div className='grid gap-5 md:grid-cols-2'>
-                <div>
-                  <label htmlFor='venue' className='mb-2 block text-sm font-medium text-gray-700'>
-                    Venue  <span className='text-red-500'>*</span>
-                  </label>
-
-                  <input
-                    id='venue'
-                    name='venue'
-                    type='text'
-                    value={formData.venue}
-                    onChange={handleChange}
-                    placeholder='Event venue'
-                    required
-                    className='w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
-                  />
+            {error && (
+                <div className='mb-5 rounded-lg bg-red-50 p-4 text-sm text-red-700'>
+                    {error}
                 </div>
-
-
-                <div>
-                  <label htmlFor='venue' className='mb-2 block text-sm font-medium text-gray-700'>
-                    Venue  <span className='text-red-500'>*</span>
-                  </label>
-
-                  <input
-                    id='organizer'
-                    name='organizer'
-                    type='text'
-                    value={formData.organizer}
-                    onChange={handleChange}
-                    placeholder='Organizer'
-                    required
-                    className='w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
-                  />
-                </div>
-
-
-                <div>
-                  <label htmlFor='eventDate' className='mb-2 block text-sm font-medium text-gray-700'>
-                    Event Date <span className='text-red-500'>*</span>
-                  </label>
-
-                  <input
-                    id='eventDate'
-                    name='eventDate'
-                    type='date'
-                    min={today}
-                    value={formData.eventDate}
-                    onChange={handleChange}
-                    required
-                    className='w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor='registrationDeadline' className='mb-2 block text-sm font-medium text-gray-700'>
-                    Registration Startdate <span className='text-red-500'>*</span>
-                  </label>
-
-                  <input
-                    id='registrationStartDate'
-                    name='registrationStartDate'
-                    type='date'
-                    min={today}
-                    max={formData.eventDate || undefined}
-                    value={formData.registrationStartDate}
-                    onChange={handleChange}
-                    required
-                    className='w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
-                  />
-                </div>                
-
-                <div>
-                  <label htmlFor='registrationDeadline' className='mb-2 block text-sm font-medium text-gray-700'>
-                    Registration Deadline <span className='text-red-500'>*</span>
-                  </label>
-
-                  <input
-                    id='registrationDeadline'
-                    name='registrationDeadline'
-                    type='date'
-                    min={today}
-                    max={formData.eventDate || undefined}
-                    value={formData.registrationDeadline}
-                    onChange={handleChange}
-                    required
-                    className='w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor='contact' className='mb-2 block text-sm font-medium text-gray-700'>
-                    Contact Information  <span className='text-red-500'>*</span>
-                  </label>
-
-                  <input
-                    id='contact'
-                    name='contact'
-                    type='text'
-                    value={formData.contact}
-                    onChange={handleChange}
-                    placeholder='Email or phone number'
-                    required
-                    className='w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Event Links */}
-            <div className='mb-8'>
-              <h2 className='mb-5 border-b border-gray-200 pb-3 text-xl font-semibold text-gray-900'>
-                Event Links
-              </h2>
-
-              <div className='space-y-5'>
-                <div>
-                  <label htmlFor='registrationLink' className='mb-2 block text-sm font-medium text-gray-700'>
-                    Registration Link <span className='text-red-500'>*</span>
-                  </label>
-
-                  <input
-                    id='registrationLink'
-                    name='registrationLink'
-                    type='url'
-                    value={formData.registrationLink}
-                    onChange={handleChange}
-                    placeholder='https://...'
-                    required
-                    className='w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor='facebookLink' className='mb-2 block text-sm font-medium text-gray-700'>
-                    Facebook Event/Page Link
-                  </label>
-
-                  <input
-                    id='facebookLink'
-                    name='facebookLink'
-                    type='url'
-                    value={formData.facebookLink}
-                    onChange={handleChange}
-                    placeholder='https://facebook.com/...'
-                    className='w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Poster */}
-            <div className='mb-8'>
-              <h2 className='mb-5 border-b border-gray-200 pb-3 text-xl font-semibold text-gray-900'>
-                Event Poster
-              </h2>
-
-              {!poster ? (
-                <label
-                  htmlFor='poster'
-                  className='flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 px-6 py-10 transition hover:border-blue-400 hover:bg-blue-50'
-                >
-                  <Upload className='mb-3 h-8 w-8 text-gray-400' />
-
-                  <p className='text-sm font-medium text-gray-700'>
-                    Upload Event Poster
-                  </p>
-
-                  <p className='mt-1 text-xs text-gray-500'>
-                    PNG or JPG (Maximum 5 MB)
-                  </p>
-
-                  <input
-                    id='poster'
-                    type='file'
-                    accept='image/png,image/jpeg'
-                    onChange={handlePosterChange}
-                    className='hidden'
-                  />
-                </label>
-              ) : (
-                <div className='flex items-center justify-between rounded-lg border border-gray-200 bg-gray-50 p-4'>
-                  <div className='flex min-w-0 items-center gap-3'>
-                    <div className='rounded-lg bg-blue-100 p-2'>
-                      <Upload className='h-5 w-5 text-blue-600' />
-                    </div>
-
-                    <div className='min-w-0'>
-                      <p className='truncate text-sm font-medium text-gray-800'>
-                        {poster.name}
-                      </p>
-
-                      <p className='text-xs text-gray-500'>
-                        {(poster.size / 1024 / 1024).toFixed(2)} MB
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type='button'
-                    onClick={removePoster}
-                    className='rounded-full p-2 text-gray-500 hover:bg-gray-200 hover:text-red-500'
-                    aria-label='Remove poster'
-                  >
-                    <X className='h-5 w-5' />
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Message */}
-            {message && (
-              <div
-                role='alert'
-                className={`mb-6 rounded-lg px-4 py-3 text-sm ${
-                  messageType === 'success'
-                    ? 'bg-green-50 text-green-700'
-                    : 'bg-red-50 text-red-700'
-                }`}
-              >
-                {message}
-              </div>
             )}
 
-            {/* Submit */}
-            <div className='border-t border-gray-200 pt-6'>
-              <button
-                type='submit'
-                disabled={loading}
-                className='w-full rounded-lg bg-blue-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto'
-              >
-                {loading ? 'Submitting...' : 'Submit Event'}
-              </button>
+            {success && (
+                <div className='mb-5 rounded-lg bg-green-50 p-4 text-sm text-green-700'>
+                    {success}
+                </div>
+            )}
 
-              <p className='mt-3 text-xs text-gray-500'>
-                All submitted events will be reviewed by an administrator
-                before being published.
-              </p>
-            </div>
-          </form>
+            <form
+                onSubmit={handleSubmit}
+                className='space-y-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-8'
+            >
+                <div>
+                    <label className='text-sm font-semibold text-gray-700'>
+                        Event Title *
+                    </label>
+                    <input
+                        name='title'
+                        value={formData.title}
+                        onChange={handleChange}
+                        className={inputClass}
+                        placeholder='Enter event title'
+                        required
+                    />
+                </div>
+
+                <div>
+                    <label className='text-sm font-semibold text-gray-700'>
+                        Description *
+                    </label>
+                    <textarea
+                        name='description'
+                        value={formData.description}
+                        onChange={handleChange}
+                        rows={5}
+                        className={inputClass}
+                        placeholder='Describe your event'
+                        required
+                    />
+                </div>
+
+                <div className='grid gap-5 sm:grid-cols-2'>
+                    <div>
+                        <label className='text-sm font-semibold text-gray-700'>
+                            University *
+                        </label>
+                        <select
+                            name='uni_id'
+                            value={formData.uni_id}
+                            onChange={handleChange}
+                            className={inputClass}
+                            required
+                        >
+                            <option value=''>Select University</option>
+                            {universities.map((university) => (
+                                <option key={university.id} value={university.id}>
+                                    {university.name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label className='text-sm font-semibold text-gray-700'>
+                            Category *
+                        </label>
+                        <select
+                            name='category_id'
+                            value={formData.category_id}
+                            onChange={handleChange}
+                            className={inputClass}
+                            required
+                        >
+                            <option value=''>Select Category</option>
+                            {categories.map((category) => (
+                                <option key={category.id} value={category.id}>
+                                    {category.name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                </div>
+
+                <div className='grid gap-5 sm:grid-cols-2'>
+                    <div>
+                        <label className='text-sm font-semibold text-gray-700'>
+                            Venue *
+                        </label>
+                        <input
+                            name='venue'
+                            value={formData.venue}
+                            onChange={handleChange}
+                            className={inputClass}
+                            placeholder='Event venue'
+                            required
+                        />
+                    </div>
+
+                    <div>
+                        <label className='text-sm font-semibold text-gray-700'>
+                            Organizer
+                        </label>
+                        <input
+                            name='organizer'
+                            value={formData.organizer}
+                            onChange={handleChange}
+                            className={inputClass}
+                            placeholder='Organizing club or department'
+                        />
+                    </div>
+                </div>
+
+                <div className='grid gap-5 sm:grid-cols-2'>
+                    <div>
+                        <label className='text-sm font-semibold text-gray-700'>
+                            Registration Start Date *
+                        </label>
+                        <input
+                            type='date'
+                            name='registration_start_date'
+                            value={formData.registration_start_date}
+                            onChange={handleChange}
+                            className={inputClass}
+                            required
+                        />
+                    </div>
+
+                    <div>
+                        <label className='text-sm font-semibold text-gray-700'>
+                            Registration Deadline *
+                        </label>
+                        <input
+                            type='date'
+                            name='registration_deadline'
+                            value={formData.registration_deadline}
+                            onChange={handleChange}
+                            className={inputClass}
+                            required
+                        />
+                    </div>
+                </div>
+
+                <div>
+                    <label className='text-sm font-semibold text-gray-700'>
+                        Event Date *
+                    </label>
+                    <input
+                        type='date'
+                        name='event_date'
+                        value={formData.event_date}
+                        onChange={handleChange}
+                        className={inputClass}
+                        required
+                    />
+                </div>
+
+                <div>
+                    <label className='text-sm font-semibold text-gray-700'>
+                        Registration Link *
+                    </label>
+                    <input
+                        type='url'
+                        name='registration_link'
+                        value={formData.registration_link}
+                        onChange={handleChange}
+                        className={inputClass}
+                        placeholder='https://example.com/register'
+                        required
+                    />
+                </div>
+
+                <div className='grid gap-5 sm:grid-cols-2'>
+                    <div>
+                        <label className='text-sm font-semibold text-gray-700'>
+                            Contact
+                        </label>
+                        <input
+                            name='contact'
+                            value={formData.contact}
+                            onChange={handleChange}
+                            className={inputClass}
+                            placeholder='Email or phone number'
+                        />
+                    </div>
+
+                    <div>
+                        <label className='text-sm font-semibold text-gray-700'>
+                            Facebook Link
+                        </label>
+                        <input
+                            type='url'
+                            name='facebook_link'
+                            value={formData.facebook_link}
+                            onChange={handleChange}
+                            className={inputClass}
+                            placeholder='https://facebook.com/...'
+                        />
+                    </div>
+                </div>
+
+                <div>
+                    <label className='text-sm font-semibold text-gray-700'>
+                        Event Poster
+                    </label>
+
+                    {poster ? (
+                        <div className='mt-3 flex items-center justify-between rounded-lg border border-gray-200 p-3'>
+                            <span className='truncate text-sm text-gray-700'>
+                                {poster.name}
+                            </span>
+
+                            <button
+                                type='button'
+                                onClick={() => setPoster(null)}
+                                className='text-red-500'
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+                    ) : (
+                        <div className='mt-2'>
+                            {existingPoster && (
+                                <img
+                                    src={`${API_URL}${existingPoster}`}
+                                    alt='Current poster'
+                                    className='mb-4 h-40 rounded-lg object-contain'
+                                />
+                            )}
+
+                            <label
+                                htmlFor='poster'
+                                className='flex cursor-pointer flex-col items-center rounded-xl border-2 border-dashed border-gray-300 px-6 py-8 hover:border-blue-400 hover:bg-blue-50'
+                            >
+                                <Upload className='mb-3 h-8 w-8 text-gray-400' />
+
+                                <span className='text-sm font-medium text-gray-700'>
+                                    Upload Event Poster
+                                </span>
+
+                                <span className='mt-1 text-xs text-gray-500'>
+                                    PNG or JPG, maximum 5 MB
+                                </span>
+
+                                <input
+                                    id='poster'
+                                    type='file'
+                                    accept='image/png,image/jpeg'
+                                    onChange={handlePosterChange}
+                                    className='hidden'
+                                />
+                            </label>
+                        </div>
+                    )}
+                </div>
+
+                <div className='flex flex-col-reverse gap-3 border-t border-gray-100 pt-6 sm:flex-row sm:justify-end'>
+                    <Link
+                        to='/student/my-events'
+                        className='rounded-lg border border-gray-300 px-6 py-3 text-center text-sm font-semibold text-gray-700 hover:bg-gray-50'
+                    >
+                        Cancel
+                    </Link>
+
+                    <button
+                        type='submit'
+                        disabled={loading}
+                        className='inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60'
+                    >
+                        {loading && (
+                            <LoaderCircle size={17} className='animate-spin' />
+                        )}
+
+                        {loading
+                            ? 'Please wait...'
+                            : isEditMode
+                                ? 'Update Event'
+                                : 'Submit Event'}
+                    </button>
+                </div>
+            </form>
         </div>
-      </div>
-    </div>
-  )
+    )
 }
 
 export default SubmitEvent

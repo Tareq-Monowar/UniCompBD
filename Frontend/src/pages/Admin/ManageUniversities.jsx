@@ -12,164 +12,158 @@ import {
 
 import AddUniversity from '../../components/AddUniversity'
 
-const initialUniversities = [
-  {
-    id: 1,
-    name: 'Shahjalal University of Science and Technology',
-    shortName: 'SUST',
-    emailDomain: 'student.sust.edu',
-  },
-  {
-    id: 2,
-    name: 'University of Dhaka',
-    shortName: 'DU',
-    emailDomain: 'du.ac.bd',
-  },
-  {
-    id: 3,
-    name: 'Bangladesh University of Engineering and Technology',
-    shortName: 'BUET',
-    emailDomain: 'student.buet.ac.bd',
-  },
-  {
-    id: 4,
-    name: 'Khulna University of Engineering & Technology',
-    shortName: 'KUET',
-    emailDomain: 'student.kuet.ac.bd',
-  },
-  {
-    id: 5,
-    name: 'Rajshahi University of Engineering & Technology',
-    shortName: 'RUET',
-    emailDomain: 'student.ruet.ac.bd',
-  },
-  {
-    id: 6,
-    name: 'Chittagong University of Engineering & Technology',
-    shortName: 'CUET',
-    emailDomain: 'student.cuet.ac.bd',
-  },
-]
+const API_URL = import.meta.env.VITE_API_URL
 
 function ManageUniversities() {
   const [universities, setUniversities] = useState([])
   const [searchTerm, setSearchTerm] = useState('')
+
   const [modalOpen, setModalOpen] = useState(false)
   const [editingUniversity, setEditingUniversity] = useState(null)
 
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  const getHeaders = () => ({
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${localStorage.getItem('token')}`,
+  })
+
+  // Convert API data to frontend format
+  const formatUniversity = (university) => ({
+    id: university.id,
+    name: university.name,
+    shortName: university.short_name,
+    emailDomain: university.email_domain,
+  })
+
   // Load universities
-  useEffect(() => {
+  const fetchUniversities = async () => {
     try {
-      const storedUniversities = localStorage.getItem('universities')
+      setLoading(true)
+      setError('')
 
-      if (storedUniversities) {
-        const parsedUniversities = JSON.parse(storedUniversities)
+      const response = await fetch(`${API_URL}/api/universities`)
+      const data = await response.json()
 
-        if (Array.isArray(parsedUniversities)) {
-          // Support data saved using the previous emailDomains array
-          const normalizedUniversities = parsedUniversities.map((item) => ({
-            ...item,
-            emailDomain:
-              item.emailDomain || item.emailDomains?.[0] || '',
-          }))
-
-          setUniversities(normalizedUniversities)
-          return
-        }
+      if (!response.ok) {
+        throw new Error(data.message || 'Failed to load universities')
       }
 
-      setUniversities(initialUniversities)
-      localStorage.setItem(
-        'universities',
-        JSON.stringify(initialUniversities)
+      setUniversities(
+        (data.universities || []).map(formatUniversity)
       )
-    } catch {
-      setUniversities(initialUniversities)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
     }
-  }, [])
-
-  // Save universities
-  const saveUniversities = (updatedUniversities) => {
-    setUniversities(updatedUniversities)
-    localStorage.setItem(
-      'universities',
-      JSON.stringify(updatedUniversities)
-    )
   }
+
+  useEffect(() => {
+    fetchUniversities()
+  }, [])
 
   // Open add modal
   const openAddModal = () => {
     setEditingUniversity(null)
+    setError('')
     setModalOpen(true)
   }
 
   // Open edit modal
   const openEditModal = (university) => {
     setEditingUniversity(university)
+    setError('')
     setModalOpen(true)
   }
 
   // Add or update university
-  const handleSaveUniversity = (universityData) => {
-    const duplicateUniversity = universities.some(
-      (item) =>
-        item.id !== universityData.id &&
-        (
-          item.name.toLowerCase() === universityData.name.toLowerCase() ||
-          item.shortName.toLowerCase() === universityData.shortName.toLowerCase() ||
-          item.emailDomain.toLowerCase() === universityData.emailDomain.toLowerCase()
-        )
-    )
+  const handleSaveUniversity = async (universityData) => {
+    try {
+      setSaving(true)
+      setError('')
 
-    if (duplicateUniversity) {
-      window.alert('This university or email domain already exists.')
-      return
+      const isEditing = Boolean(editingUniversity)
+
+      const url = isEditing
+        ? `${API_URL}/api/universities/${editingUniversity.id}`
+        : `${API_URL}/api/universities`
+
+      const response = await fetch(url, {
+        method: isEditing ? 'PATCH' : 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          name: universityData.name,
+          short_name: universityData.shortName,
+          email_domain: universityData.emailDomain,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || 'University operation failed')
+      }
+
+      await fetchUniversities()
+
+      setModalOpen(false)
+      setEditingUniversity(null)
+    } catch (err) {
+      setError(err.message)
+      throw err
+    } finally {
+      setSaving(false)
     }
-
-    let updatedUniversities
-
-    if (editingUniversity) {
-      updatedUniversities = universities.map((item) =>
-        item.id === universityData.id ? universityData : item
-      )
-    } else {
-      updatedUniversities = [...universities, universityData]
-    }
-
-    saveUniversities(updatedUniversities)
-    setModalOpen(false)
-    setEditingUniversity(null)
   }
 
   // Delete university
-  const handleDelete = (id) => {
-    const university = universities.find((item) => item.id === id)
-
-    if (!university) return
-
+  const handleDelete = async (university) => {
     const confirmed = window.confirm(
       `Are you sure you want to delete ${university.name}?`
     )
 
     if (!confirmed) return
 
-    const updatedUniversities = universities.filter(
-      (item) => item.id !== id
-    )
+    try {
+      setError('')
 
-    saveUniversities(updatedUniversities)
+      const response = await fetch(
+        `${API_URL}/api/universities/${university.id}`,
+        {
+          method: 'DELETE',
+          headers: getHeaders(),
+        }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Failed to delete university')
+      }
+
+      await fetchUniversities()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  // Close modal
+  const closeModal = () => {
+    setModalOpen(false)
+    setEditingUniversity(null)
   }
 
   // Search
-  const filteredUniversities = universities.filter((university) => {
-    const search = searchTerm.toLowerCase().trim()
+  const search = searchTerm.toLowerCase().trim()
 
-    return (
-      university.name.toLowerCase().includes(search) ||
-      university.shortName.toLowerCase().includes(search) ||
-      university.emailDomain.toLowerCase().includes(search)
-    )
-  })
+  const filteredUniversities = universities.filter((university) => (
+    university.name.toLowerCase().includes(search) ||
+    university.shortName.toLowerCase().includes(search) ||
+    university.emailDomain.toLowerCase().includes(search)
+  ))
 
   return (
     <div className='mx-auto max-w-7xl space-y-6'>
@@ -196,8 +190,16 @@ function ManageUniversities() {
         </button>
       </div>
 
+      {/* Error */}
+      {error && !modalOpen && (
+        <div className='rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600'>
+          {error}
+        </div>
+      )}
+
       {/* Statistics */}
       <div className='grid gap-4 sm:grid-cols-2'>
+
         <div className='rounded-xl border border-gray-200 bg-white p-5 shadow-sm'>
           <div className='flex items-center justify-between'>
             <div>
@@ -233,6 +235,7 @@ function ManageUniversities() {
             </div>
           </div>
         </div>
+
       </div>
 
       {/* Search */}
@@ -252,13 +255,18 @@ function ManageUniversities() {
 
       {/* University List */}
       <div className='overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm'>
+
         <div className='border-b border-gray-200 px-6 py-4'>
           <h2 className='font-semibold text-gray-900'>
             University List
           </h2>
         </div>
 
-        {filteredUniversities.length === 0 ? (
+        {loading ? (
+          <div className='px-6 py-16 text-center text-sm text-gray-500'>
+            Loading universities...
+          </div>
+        ) : filteredUniversities.length === 0 ? (
           <div className='px-6 py-16 text-center'>
             <Building2 className='mx-auto mb-3 h-12 w-12 text-gray-300' />
 
@@ -337,7 +345,7 @@ function ManageUniversities() {
 
                         <button
                           type='button'
-                          onClick={() => handleDelete(university.id)}
+                          onClick={() => handleDelete(university)}
                           className='rounded-lg p-2 text-red-600 transition hover:bg-red-50'
                           title='Delete university'
                         >
@@ -357,15 +365,14 @@ function ManageUniversities() {
         </div>
       </div>
 
-      {/* Add / Edit Component */}
+      {/* Add / Edit Modal */}
       {modalOpen && (
         <AddUniversity
           university={editingUniversity}
           onSave={handleSaveUniversity}
-          onCancel={() => {
-            setModalOpen(false)
-            setEditingUniversity(null)
-          }}
+          onCancel={closeModal}
+          saving={saving}
+          error={error}
         />
       )}
     </div>

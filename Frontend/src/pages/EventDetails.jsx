@@ -1,317 +1,278 @@
 
-import { Link, useParams } from 'react-router-dom'
-import { FaFacebook } from 'react-icons/fa'
-import events from '../Data/events.json'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import {
-  ArrowLeft,
-  CalendarDays,
-  ExternalLink,
-  MapPin,
-  UserRound,
+    ArrowLeft,
+    CalendarDays,
+    Clock,
+    MapPin,
+    University,
+    ExternalLink,
+    User,
+    LoaderCircle
 } from 'lucide-react'
 
-// Format date
-function formatDate(date) {
-  if (!date) return 'Not specified'
+const API_URL = import.meta.env.VITE_API_URL
 
-  const parsedDate = new Date(`${date}T00:00:00`)
+const formatDate = (value) => {
+    if (!value) return 'Not specified'
 
-  if (Number.isNaN(parsedDate.getTime())) return date
-
-  return parsedDate.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  })
-}
-
-// Reusable Information Item
-function InfoItem({ icon, label, value }) {
-  return (
-    <div className='flex items-start gap-3'>
-      <div className='rounded-lg bg-blue-50 p-2'>
-        {icon}
-      </div>
-
-      <div>
-        <p className='text-xs text-gray-500'>{label}</p>
-        <p className='mt-1 text-sm font-semibold text-gray-800'>
-          {value || 'Not specified'}
-        </p>
-      </div>
-    </div>
-  )
-}
-
-// Reusable Information Card
-function InfoCard({ title, value }) {
-  return (
-    <div className='rounded-xl bg-gray-50 p-5'>
-      <h3 className='text-sm font-semibold text-gray-500'>
-        {title}
-      </h3>
-
-      <p className='mt-2 break-all text-sm leading-6 text-gray-700'>
-        {value || 'Not specified'}
-      </p>
-    </div>
-  )
+    const [year, month, day] = String(value).slice(0, 10).split('-')
+    return `${day}-${month}-${year}`
 }
 
 function EventDetails() {
-  const { id } = useParams()
+    const { id } = useParams()
+    const location = useLocation()
 
-  // Read temporarily stored submitted events, if available.
-  const submittedEvents = (() => {
-    try {
-      return JSON.parse(
-        localStorage.getItem('submittedEvents') || '[]'
-      )
-    } catch {
-      return []
+    const isAdmin = location.pathname.startsWith('/admin/')
+
+    const [event, setEvent] = useState(null)
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState('')
+
+    useEffect(() => {
+        const fetchEvent = async () => {
+            try {
+                setLoading(true)
+                setError('')
+
+                const token = localStorage.getItem('token')
+
+                const endpoint = isAdmin
+                    ? `${API_URL}/api/events/admin/${id}`
+                    : `${API_URL}/api/events/${id}`
+
+                const response = await fetch(endpoint, {
+                    headers: isAdmin
+                        ? {
+                            Authorization: `Bearer ${token}`
+                        }
+                        : {}
+                })
+
+                const data = await response.json()
+
+                if (!response.ok) {
+                    throw new Error(data.message || 'Event not found.')
+                }
+
+                setEvent(data.event || data.data?.event || null)
+            } catch (err) {
+                setError(err.message)
+            } finally {
+                setLoading(false)
+            }
+        }
+
+        fetchEvent()
+    }, [id, isAdmin])
+
+    if (loading) {
+        return (
+            <div className='flex min-h-112.5 items-center justify-center'>
+                <LoaderCircle className='h-9 w-9 animate-spin text-blue-600' />
+            </div>
+        )
     }
-  })()
 
-  // Combine submitted events with sample events.
-  const allEvents = [
-    ...events,
-    ...submittedEvents,
-  ]
+    if (error || !event) {
+        return (
+            <div className='mx-auto max-w-3xl px-4 py-20 text-center'>
+                <h1 className='text-2xl font-bold text-gray-900'>
+                    Event Not Found
+                </h1>
 
-  const event = allEvents.find(
-    (item) => String(item.id) === String(id)
-  )
+                <p className='mt-3 text-gray-500'>
+                    {error || 'The requested event could not be found.'}
+                </p>
 
-  if (!event) {
+                <Link
+                    to={isAdmin ? '/admin/events' : '/events'}
+                    className='mt-6 inline-flex rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700'
+                >
+                    Back to Events
+                </Link>
+            </div>
+        )
+    }
+
+    const statusStyle = {
+        approved: 'bg-green-100 text-green-700',
+        pending: 'bg-amber-100 text-amber-700',
+        rejected: 'bg-red-100 text-red-700'
+    }
+
+    const backLink = isAdmin
+        ? '/admin/events'
+        : location.pathname.startsWith('/student/')
+            ? '/student/events'
+            : '/events'
+
     return (
-      <div className='flex min-h-[70vh] items-center justify-center bg-gray-50 px-6'>
-        <div className='text-center'>
-          <h1 className='text-3xl font-bold text-gray-900'>
-            Event Not Found
-          </h1>
+        <div className='mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8'>
+            <Link
+                to={backLink}
+                className='mb-6 inline-flex items-center gap-2 text-sm font-medium text-gray-600 hover:text-blue-600'
+            >
+                <ArrowLeft size={18} />
+                Back to Events
+            </Link>
 
-          <p className='mt-3 text-gray-600'>
-            The event you are looking for does not exist.
-          </p>
-
-          <Link
-            to='/events'
-            className='mt-6 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700'
-          >
-            <ArrowLeft className='h-4 w-4' />
-            Back to Events
-          </Link>
-        </div>
-      </div>
-    )
-  }
-
-  const statusStyles = {
-    Upcoming: 'bg-blue-100 text-blue-700',
-    Ongoing: 'bg-green-100 text-green-700',
-    Past: 'bg-gray-100 text-gray-700',
-    Pending: 'bg-yellow-100 text-yellow-700',
-    Rejected: 'bg-red-100 text-red-700',
-  }
-
-  const statusColor =
-    statusStyles[event.status] || 'bg-gray-100 text-gray-700'
-
-  // Support both old and new date property names.
-  const eventDate = event.eventDate || event.date
-
-  // Support a poster URL.
-  const posterUrl =
-    typeof event.poster === 'string' ? event.poster : null
-
-  return (
-    <div className='min-h-screen bg-gray-50'>
-      <main className='mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8'>
-
-        {/* Back Button */}
-        <Link
-          to='/events'
-          className='mb-6 inline-flex items-center gap-2 text-sm font-medium text-gray-600 transition hover:text-blue-600'
-        >
-          <ArrowLeft className='h-4 w-4' />
-          Back to Events
-        </Link>
-
-        <article className='overflow-hidden rounded-2xl bg-white shadow-sm'>
-
-          {/* Event Poster */}
-          <div className='w-full bg-gray-100'>
-            {posterUrl ? (
-              <img
-                src={posterUrl}
-                alt={event.title}
-                className='h-64 w-full object-cover sm:h-80 lg:h-120'
-              />
-            ) : (
-              <div className='flex h-64 items-center justify-center text-gray-400'>
-                No Poster Available
-              </div>
-            )}
-          </div>
-
-          <div className='p-6 sm:p-8 lg:p-10'>
-
-            {/* Status and Category */}
-            <div className='mb-5 flex flex-wrap items-center gap-3'>
-              <span
-                className={`rounded-full px-3 py-1 text-xs font-semibold ${statusColor}`}
-              >
-                {event.status || 'Not specified'}
-              </span>
-
-              <span className='rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700'>
-                {event.category || 'Not specified'}
-              </span>
-            </div>
-
-            {/* Event Title */}
-            <h1 className='text-3xl font-bold leading-tight text-gray-900 sm:text-4xl'>
-              {event.title}
-            </h1>
-
-            <p className='mt-3 text-base font-medium text-gray-600'>
-              {event.university || 'Not specified'}
-            </p>
-
-            {/* Event Information */}
-            <div className='mt-8 grid gap-5 border-y border-gray-200 py-6 sm:grid-cols-2 lg:grid-cols-4'>
-
-              <InfoItem
-                icon={<CalendarDays className='h-5 w-5 text-blue-600' />}
-                label='Event Date'
-                value={formatDate(eventDate)}
-              />
-
-              <InfoItem
-                icon={<MapPin className='h-5 w-5 text-blue-600' />}
-                label='Venue'
-                value={event.venue}
-              />
-
-              <InfoItem
-                icon={<CalendarDays className='h-5 w-5 text-red-500' />}
-                label='Registration Start Date'
-                value={formatDate(event.registrationStartDate)}
-              />
-
-              <InfoItem
-                icon={<CalendarDays className='h-5 w-5 text-red-500' />}
-                label='Registration Deadline'
-                value={formatDate(event.registrationDeadline)}
-              />
-
-            </div>
-
-            {/* Description */}
-            <section className='mt-8'>
-              <h2 className='text-xl font-bold text-gray-900'>
-                About the Event
-              </h2>
-
-              <p className='mt-4 whitespace-pre-line leading-7 text-gray-600'>
-                {event.description || 'No description available.'}
-              </p>
-            </section>
-
-            {/* Additional Information */}
-            <section className='mt-10'>
-              <h2 className='text-xl font-bold text-gray-900'>
-                Event Information
-              </h2>
-
-              <div className='mt-5 grid gap-4 sm:grid-cols-2'>
-
-                <div className='rounded-xl bg-gray-50 p-5'>
-                  <div className='flex items-center gap-2'>
-                    <UserRound className='h-5 w-5 text-gray-500' />
-
-                    <h3 className='text-sm font-semibold text-gray-500'>
-                      Organizer
-                    </h3>
-                  </div>
-
-                  <p className='mt-2 text-sm font-semibold text-gray-800'>
-                    {event.organizer || 'Not specified'}
-                  </p>
+            {isAdmin && (
+                <div className='mb-5'>
+                    <span className={`rounded-full px-4 py-2 text-sm font-semibold capitalize ${statusStyle[event.status] || 'bg-gray-100 text-gray-700'}`}>
+                        {event.status}
+                    </span>
                 </div>
-
-                <InfoCard
-                  title='Contact Information'
-                  value={event.contact}
-                />
-
-              </div>
-            </section>
-
-            {/* Registration */}
-            <section className='mt-10 rounded-xl bg-blue-50 p-6'>
-              <h2 className='text-xl font-bold text-gray-900'>
-                Registration
-              </h2>
-
-              <div className='mt-4 space-y-3 text-sm text-gray-700'>
-                <p>
-                  Registration Starts:{' '}
-                  <span className='font-semibold'>
-                    {formatDate(event.registrationStartDate)}
-                  </span>
-                </p>
-
-                <p>
-                  Registration Deadline:{' '}
-                  <span className='font-semibold'>
-                    {formatDate(event.registrationDeadline)}
-                  </span>
-                </p>
-              </div>
-
-              {event.registrationLink ? (
-                <a
-                  href={event.registrationLink}
-                  target='_blank'
-                  rel='noopener noreferrer'
-                  className='mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-blue-700'
-                >
-                  Register Now
-                  <ExternalLink className='h-4 w-4' />
-                </a>
-              ) : (
-                <p className='mt-5 text-sm font-medium text-gray-500'>
-                  Registration link is not available.
-                </p>
-              )}
-            </section>
-
-            {/* Facebook Link */}
-            {event.facebookLink && (
-              <section className='mt-8 border-t border-gray-200 pt-8'>
-                <h2 className='text-lg font-bold text-gray-900'>
-                  Event Social Link
-                </h2>
-
-                <a
-                  href={event.facebookLink}
-                  target='_blank'
-                  rel='noopener noreferrer'
-                  className='mt-4 inline-flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600'
-                >
-                  <FaFacebook className='h-4 w-4' />
-                  Facebook Page
-                  <ExternalLink className='h-4 w-4' />
-                </a>
-              </section>
             )}
 
-          </div>
-        </article>
-      </main>
-    </div>
-  )
+            <article className='overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm'>
+                {event.poster_url && (
+                    <img
+                        src={`${API_URL}${event.poster_url}`}
+                        alt={event.title}
+                        className='max-h-112.5 w-full bg-gray-50 object-contain'
+                    />
+                )}
+
+                <div className='p-5 sm:p-8'>
+                    <div className='mb-4 flex flex-wrap items-center gap-3'>
+                        <span className='rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700'>
+                            {event.category || 'Event'}
+                        </span>
+
+                        <span className='rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700'>
+                            {event.university || 'University'}
+                        </span>
+                    </div>
+
+                    <h1 className='text-3xl font-bold text-gray-900 sm:text-4xl'>
+                        {event.title}
+                    </h1>
+
+                    <div className='mt-6 grid gap-4 sm:grid-cols-2'>
+                        <div className='flex items-center gap-3 rounded-lg bg-gray-50 p-4'>
+                            <CalendarDays className='text-blue-600' />
+
+                            <div>
+                                <p className='text-xs text-gray-500'>Event Date</p>
+                                <p className='mt-1 text-sm font-semibold text-gray-800'>
+                                    {formatDate(event.event_date)}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className='flex items-center gap-3 rounded-lg bg-gray-50 p-4'>
+                            <Clock className='text-blue-600' />
+
+                            <div>
+                                <p className='text-xs text-gray-500'>
+                                    Registration Deadline
+                                </p>
+                                <p className='mt-1 text-sm font-semibold text-gray-800'>
+                                    {formatDate(event.registration_deadline)}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className='flex items-center gap-3 rounded-lg bg-gray-50 p-4'>
+                            <MapPin className='text-blue-600' />
+
+                            <div>
+                                <p className='text-xs text-gray-500'>Venue</p>
+                                <p className='mt-1 text-sm font-semibold text-gray-800'>
+                                    {event.venue || 'Not specified'}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className='flex items-center gap-3 rounded-lg bg-gray-50 p-4'>
+                            <University className='text-blue-600' />
+
+                            <div>
+                                <p className='text-xs text-gray-500'>University</p>
+                                <p className='mt-1 text-sm font-semibold text-gray-800'>
+                                    {event.university || 'Not specified'}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className='flex items-center gap-3 rounded-lg bg-gray-50 p-4'>
+                            <User className='text-blue-600' />
+
+                            <div>
+                                <p className='text-xs text-gray-500'>Organizer</p>
+                                <p className='mt-1 text-sm font-semibold text-gray-800'>
+                                    {event.organizer || 'Not specified'}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className='mt-8 border-t border-gray-100 pt-7'>
+                        <h2 className='text-xl font-bold text-gray-900'>
+                            About This Event
+                        </h2>
+
+                        <p className='mt-4 whitespace-pre-line text-sm leading-7 text-gray-600'>
+                            {event.description || 'No description available.'}
+                        </p>
+                    </div>
+
+                    <div className='mt-8 border-t border-gray-100 pt-7'>
+                        <h2 className='text-xl font-bold text-gray-900'>
+                            Registration Information
+                        </h2>
+
+                        <div className='mt-4 space-y-3 text-sm text-gray-600'>
+                            <p>
+                                <strong>Registration Starts:</strong>{' '}
+                                {formatDate(event.registration_start_date)}
+                            </p>
+
+                            <p>
+                                <strong>Registration Deadline:</strong>{' '}
+                                {formatDate(event.registration_deadline)}
+                            </p>
+
+                            {event.contact && (
+                                <p>
+                                    <strong>Contact:</strong> {event.contact}
+                                </p>
+                            )}
+                        </div>
+
+                        <div className='mt-6 flex flex-wrap gap-3'>
+                            {event.registration_link && (
+                                <a
+                                    href={event.registration_link}
+                                    target='_blank'
+                                    rel='noopener noreferrer'
+                                    className='inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700'
+                                >
+                                    Register Now
+                                    <ExternalLink size={16} />
+                                </a>
+                            )}
+
+                            {event.facebook_link && (
+                                <a
+                                    href={event.facebook_link}
+                                    target='_blank'
+                                    rel='noopener noreferrer'
+                                    className='inline-flex items-center gap-2 rounded-lg border border-gray-300 px-5 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50'
+                                >
+                                    Facebook Page
+                                    <ExternalLink size={16} />
+                                </a>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            </article>
+        </div>
+    )
 }
 
 export default EventDetails

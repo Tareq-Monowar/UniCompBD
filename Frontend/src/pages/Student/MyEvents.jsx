@@ -1,286 +1,254 @@
+
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
-  CalendarDays,
-  Clock,
-  Edit3,
-  MapPin,
-  Plus,
-  Search,
+    CalendarDays,
+    Clock,
+    MapPin,
+    Plus,
+    Pencil,
+    Trash2,
+    LoaderCircle
 } from 'lucide-react'
 
-import { Link } from 'react-router-dom'
-import events from '../../Data/events.json'
+const API_URL = import.meta.env.VITE_API_URL
 
-function MyEvents() {
+const getDate = (value) => {
+    if (!value) return 'Not specified'
 
-  /*
-    Temporary demo user.
-
-    Later this will come from:
-    AuthContext / JWT / Backend
-  */
-  const currentUserId = 1
-
-  /*
-    Only events submitted by current user
-    will be displayed.
-  */
-  const myEvents = events.filter(
-    (event) => event.submittedBy === currentUserId
-  )
-
-  return (
-    <div className="min-h-screen bg-gray-50">
-
-      <div className="mx-auto max-w-7xl px-6 py-10">
-
-        {/* ========================================= */}
-        {/* PAGE HEADER */}
-        {/* ========================================= */}
-
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-
-          <div>
-
-            <p className="text-sm font-semibold text-blue-600">
-              Student Dashboard
-            </p>
-
-            <h1 className="mt-1 text-3xl font-bold text-gray-900">
-              My Events
-            </h1>
-
-            <p className="mt-2 text-gray-600">
-              Manage the events you have submitted.
-            </p>
-
-          </div>
-
-          <Link
-            to="/submit-event"
-            className="inline-flex w-fit items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
-          >
-            <Plus className="h-4 w-4" />
-
-            Submit New Event
-          </Link>
-
-        </div>
-
-
-        {/* ========================================= */}
-        {/* EVENT COUNT */}
-        {/* ========================================= */}
-
-        <div className="mt-8 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-
-          <p className="text-sm text-gray-500">
-            Total Submitted Events
-          </p>
-
-          <p className="mt-1 text-3xl font-bold text-gray-900">
-            {myEvents.length}
-          </p>
-
-        </div>
-
-
-        {/* ========================================= */}
-        {/* EVENTS */}
-        {/* ========================================= */}
-
-        <div className="mt-8">
-
-          {myEvents.length === 0 ? (
-
-            /* ===================================== */
-            /* NO EVENTS */
-            /* ===================================== */
-
-            <div className="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-16 text-center">
-
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-gray-100">
-
-                <CalendarDays className="h-7 w-7 text-gray-400" />
-
-              </div>
-
-              <h2 className="mt-5 text-xl font-bold text-gray-900">
-                You haven't submitted any events yet
-              </h2>
-
-              <p className="mx-auto mt-2 max-w-md text-sm text-gray-500">
-                Have an interesting university event?
-                Submit it to UniCompBD and help other students
-                discover it.
-              </p>
-
-              <Link
-                to="/submit-event"
-                className="mt-6 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700"
-              >
-                <Plus className="h-4 w-4" />
-
-                Submit Event
-              </Link>
-
-            </div>
-
-          ) : (
-
-            /* ===================================== */
-            /* EVENT LIST */
-            /* ===================================== */
-
-            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-
-              {myEvents.map((event) => (
-
-                <MyEventCard
-                  key={event.id}
-                  event={event}
-                />
-
-              ))}
-
-            </div>
-
-          )}
-
-        </div>
-
-      </div>
-
-    </div>
-  )
+    const [year, month, day] = String(value).slice(0, 10).split('-')
+    return `${day}-${month}-${year}`
 }
 
+const getStatusStyle = (status) => {
+    const styles = {
+        approved: 'bg-green-100 text-green-700',
+        pending: 'bg-amber-100 text-amber-700',
+        rejected: 'bg-red-100 text-red-700'
+    }
 
-/* ================================================= */
-/* EVENT CARD */
-/* ================================================= */
+    return styles[status] || 'bg-gray-100 text-gray-700'
+}
 
-function MyEventCard({ event }) {
+function MyEvents() {
+    const [events, setEvents] = useState([])
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState('')
+    const [deletingId, setDeletingId] = useState(null)
 
-  const statusStyle = {
-    Pending: 'bg-yellow-50 text-yellow-700',
-    Approved: 'bg-green-50 text-green-700',
-    Rejected: 'bg-red-50 text-red-700',
-  }
+    const fetchMyEvents = async () => {
+        try {
+            setLoading(true)
+            setError('')
 
-  return (
-    <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:shadow-md">
+            const token = localStorage.getItem('token')
 
-      {/* Poster */}
+            const response = await fetch(
+                `${API_URL}/api/events/my-events`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            )
 
-      {event.poster ? (
+            const data = await response.json()
 
-        <img
-          src={event.poster}
-          alt={event.title}
-          className="h-44 w-full object-cover"
-        />
+            if (!response.ok) {
+                throw new Error(data.message || 'Failed to load events.')
+            }
 
-      ) : (
+            setEvents(data.events || data.data?.events || [])
+        } catch (err) {
+            setError(err.message)
+        } finally {
+            setLoading(false)
+        }
+    }
 
-        <div className="flex h-44 items-center justify-center bg-gray-100">
+    useEffect(() => {
+        fetchMyEvents()
+    }, [])
 
-          <CalendarDays className="h-10 w-10 text-gray-400" />
+    const handleDelete = async (eventId) => {
+        const confirmed = window.confirm(
+            'Are you sure you want to delete this event?'
+        )
 
+        if (!confirmed) return
+
+        try {
+            setDeletingId(eventId)
+            setError('')
+
+            const token = localStorage.getItem('token')
+
+            const response = await fetch(
+                `${API_URL}/api/events/${eventId}`,
+                {
+                    method: 'DELETE',
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            )
+
+            const data = await response.json()
+
+            if (!response.ok) {
+                throw new Error(data.message || 'Failed to delete event.')
+            }
+
+            setEvents((previous) =>
+                previous.filter((event) => event.id !== eventId)
+            )
+        } catch (err) {
+            setError(err.message)
+        } finally {
+            setDeletingId(null)
+        }
+    }
+
+    if (loading) {
+        return (
+            <div className='flex min-h-100 items-center justify-center'>
+                <LoaderCircle className='h-8 w-8 animate-spin text-blue-600' />
+            </div>
+        )
+    }
+
+    return (
+        <div className='mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8'>
+            <div className='mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center'>
+                <div>
+                    <h1 className='text-3xl font-bold text-gray-900'>
+                        My Events
+                    </h1>
+                    <p className='mt-2 text-gray-500'>
+                        Manage the events you have submitted.
+                    </p>
+                </div>
+
+                <Link
+                    to='/student/submit-event'
+                    className='inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700'
+                >
+                    <Plus size={18} />
+                    Submit New Event
+                </Link>
+            </div>
+
+            {error && (
+                <div className='mb-6 rounded-lg bg-red-50 p-4 text-sm text-red-700'>
+                    {error}
+                </div>
+            )}
+
+            {events.length === 0 ? (
+                <div className='rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-16 text-center'>
+                    <CalendarDays className='mx-auto h-12 w-12 text-gray-400' />
+
+                    <h2 className='mt-4 text-xl font-semibold text-gray-800'>
+                        No Events Yet
+                    </h2>
+
+                    <p className='mt-2 text-gray-500'>
+                        You have not submitted any events.
+                    </p>
+
+                    <Link
+                        to='/student/submit-event'
+                        className='mt-6 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700'
+                    >
+                        <Plus size={18} />
+                        Submit Event
+                    </Link>
+                </div>
+            ) : (
+                <div className='grid gap-6 md:grid-cols-2 xl:grid-cols-3'>
+                    {events.map((event) => (
+                        <div
+                            key={event.id}
+                            className='overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm'
+                        >
+                            {event.poster_url ? (
+                                <img
+                                    src={`${API_URL}${event.poster_url}`}
+                                    alt={event.title}
+                                    className='h-48 w-full object-cover'
+                                />
+                            ) : (
+                                <div className='flex h-48 items-center justify-center bg-gray-100'>
+                                    <CalendarDays className='h-12 w-12 text-gray-400' />
+                                </div>
+                            )}
+
+                            <div className='p-5'>
+                                <div className='mb-3 flex items-center justify-between gap-2'>
+                                    <span className='rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700'>
+                                        {event.category || 'Event'}
+                                    </span>
+
+                                    <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusStyle(event.status)}`}>
+                                        {event.status}
+                                    </span>
+                                </div>
+
+                                <h2 className='line-clamp-2 text-lg font-bold text-gray-900'>
+                                    {event.title}
+                                </h2>
+
+                                <p className='mt-2 text-sm text-gray-500'>
+                                    {event.university || event.university_name || ''}
+                                </p>
+
+                                <div className='mt-5 space-y-3 text-sm text-gray-600'>
+                                    <div className='flex items-center gap-2'>
+                                        <CalendarDays size={16} />
+                                        {getDate(event.event_date)}
+                                    </div>
+
+                                    <div className='flex items-center gap-2'>
+                                        <Clock size={16} />
+                                        Deadline: {getDate(event.registration_deadline)}
+                                    </div>
+
+                                    <div className='flex items-center gap-2'>
+                                        <MapPin size={16} />
+                                        {event.venue || 'Not specified'}
+                                    </div>
+                                </div>
+
+                                <div className='mt-5 grid grid-cols-2 gap-3 border-t border-gray-100 pt-4'>
+                                    <Link
+                                        to={`/student/submit-event?edit=${event.id}`}
+                                        className='flex items-center justify-center gap-2 rounded-lg bg-blue-50 px-3 py-2.5 text-sm font-semibold text-blue-700 hover:bg-blue-100'
+                                    >
+                                        <Pencil size={16} />
+                                        Edit
+                                    </Link>
+
+                                    <button
+                                        type='button'
+                                        disabled={deletingId === event.id}
+                                        onClick={() => handleDelete(event.id)}
+                                        className='flex items-center justify-center gap-2 rounded-lg bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50'
+                                    >
+                                        {deletingId === event.id ? (
+                                            <LoaderCircle size={16} className='animate-spin' />
+                                        ) : (
+                                            <Trash2 size={16} />
+                                        )}
+                                        Delete
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
         </div>
-
-      )}
-
-
-      {/* Content */}
-
-      <div className="p-5">
-
-        {/* Status */}
-
-        <div className="flex items-center justify-between">
-
-          <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600">
-            {event.category}
-          </span>
-
-          <span
-            className={`rounded-full px-3 py-1 text-xs font-semibold ${
-              statusStyle[event.status] ||
-              'bg-gray-100 text-gray-600'
-            }`}
-          >
-            {event.status}
-          </span>
-
-        </div>
-
-
-        {/* Title */}
-
-        <h2 className="mt-4 text-xl font-bold leading-7 text-gray-900">
-          {event.title}
-        </h2>
-
-
-        {/* Information */}
-
-        <div className="mt-4 space-y-2">
-
-          <div className="flex items-center gap-2 text-sm text-gray-500">
-
-            <CalendarDays className="h-4 w-4" />
-
-            {event.date}
-
-          </div>
-
-
-          <div className="flex items-center gap-2 text-sm text-gray-500">
-
-            <Clock className="h-4 w-4" />
-
-            {event.time}
-
-          </div>
-
-
-          <div className="flex items-center gap-2 text-sm text-gray-500">
-
-            <MapPin className="h-4 w-4" />
-
-            {event.university}
-
-          </div>
-
-        </div>
-
-
-        {/* Actions */}
-
-        <div className="mt-5 flex gap-3 border-t border-gray-100 pt-4">
-
-          <Link
-            to={`/events/${event.id}`}
-            className="flex-1 rounded-lg border border-gray-200 px-4 py-2 text-center text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-          >
-            View
-          </Link>
-
-          <Link
-            to={`/edit-event/${event.id}`}
-            className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
-          >
-            <Edit3 className="h-4 w-4" />
-
-            Edit
-          </Link>
-
-        </div>
-
-      </div>
-
-    </div>
-  )
+    )
 }
 
 export default MyEvents

@@ -1,11 +1,18 @@
+
+import dotenv from 'dotenv/config'
+
 import express from 'express'
 import cors from 'cors'
-import dotenv from 'dotenv'
+
 import pool from './config/db.js'
+
 import authRoutes from './routes/auth.route.js'
 import universityRoutes from './routes/university.route.js'
-
-dotenv.config()
+import categoryRoutes from './routes/category.route.js'
+import studentRoutes from './routes/student.route.js'
+import adminRoutes from './routes/admin.route.js'
+import eventRoutes from './routes/event.route.js'
+import notificationRoutes from './routes/notification.route.js'
 
 const app = express()
 
@@ -15,11 +22,20 @@ app.use(cors({
 }))
 
 app.use(express.json())
+app.use(express.urlencoded({ extended: true }))
 
+// Routes
 app.use('/api/auth', authRoutes)
 app.use('/api/universities', universityRoutes)
+app.use('/api/categories', categoryRoutes)
 
-app.use(express.urlencoded({ extended: true }))
+app.use('/api/student', studentRoutes)
+app.use('/api/admin', adminRoutes)
+
+app.use('/api/events', eventRoutes)
+app.use('/api/notifications', notificationRoutes)
+
+app.use('/uploads', express.static('uploads'))
 
 // Test API
 app.get('/', (req, res) => {
@@ -41,6 +57,7 @@ app.get('/api/health', async (req, res) => {
             message: 'Backend and Database connected successfully',
             data: result.rows[0]
         })
+
     } catch (error) {
         console.error('Database connection error:', error)
 

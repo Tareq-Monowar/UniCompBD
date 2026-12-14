@@ -1,3 +1,4 @@
+
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 
 // Layouts
@@ -30,79 +31,161 @@ import ManageUniversities from './pages/Admin/ManageUniversities'
 import Login from './components/Login'
 import Signup from './components/Signup'
 
+// Protected Route
+const RequireAuth = ({ children, role }) => {
+    const token = localStorage.getItem('token')
+    const userRole = localStorage.getItem('role')?.toLowerCase()
+
+    // User is not logged in
+    if (!token) {
+        return <Navigate to='/login' replace />
+    }
+
+    // Invalid role
+    if (userRole !== 'student' && userRole !== 'admin') {
+        return <Navigate to='/login' replace />
+    }
+
+    // Wrong role accessing this route
+    if (userRole !== role) {
+        return (
+            <Navigate
+                to={userRole === 'admin' ? '/admin/dashboard' : '/student/dashboard'}
+                replace
+            />
+        )
+    }
+
+    return children
+}
+
+// Guest Only Route
+const GuestOnly = ({ children }) => {
+    const token = localStorage.getItem('token')
+    const userRole = localStorage.getItem('role')?.toLowerCase()
+
+    if (token && userRole === 'admin') {
+        return <Navigate to='/admin/dashboard' replace />
+    }
+
+    if (token && userRole === 'student') {
+        return <Navigate to='/student/dashboard' replace />
+    }
+
+    return children
+}
+
 function App() {
-  return (
-    <BrowserRouter>
-      <Routes>
+    return (
+        <BrowserRouter>
+            <Routes>
 
-        {/* Public Routes */}
-        <Route element={<PublicLayout />}>
-          <Route path='/' element={<Home />} />
-          <Route path='/events' element={<Events />} />
-          <Route path='/events/:id' element={<EventDetails />} />
-          <Route path='/submit-event' element={<SubmitEvent />} />
-          <Route path='/about' element={<About />} />
-          <Route path='/login' element={<Login />} />
-          <Route path='/signup' element={<Signup />} />
-        </Route>
+                {/* Public Routes */}
+                <Route element={<PublicLayout />}>
+                    <Route path='/' element={<Home />} />
+                    <Route path='/events' element={<Events />} />
+                    <Route path='/events/:id' element={<EventDetails />} />
 
-        {/* Student Routes */}
-        <Route path='/student' element={<StudentLayout />}>
-          <Route
-            index
-            element={<Navigate to='dashboard' replace />}
-          />
+                    {/* Guest can access this page, but submission requires login */}
+                    <Route path='/submit-event' element={<SubmitEvent />} />
 
-          <Route path='dashboard' element={<StudentDashboard />} />
+                    <Route path='/about' element={<About />} />
 
-          {/* Browse Events */}
-          <Route path='events' element={<Events />} />
-          <Route path='events/:id' element={<EventDetails />} />
+                    {/* Guest Only Authentication Routes */}
+                    <Route
+                        path='/login'
+                        element={
+                            <GuestOnly>
+                                <Login />
+                            </GuestOnly>
+                        }
+                    />
 
-          <Route path='my-events' element={<MyEvents />} />
-          <Route path='submit-event' element={<SubmitEvent />} />
-          <Route path='notifications-settings' element={<NotificationSettings />} />
-          <Route path='notifications'  element={<Notifications />}
-/>
-          <Route path='profile' element={<StudentProfile />} />
-        </Route>
+                    <Route
+                        path='/signup'
+                        element={
+                            <GuestOnly>
+                                <Signup />
+                            </GuestOnly>
+                        }
+                    />
+                </Route>
 
-        {/* Admin Routes */}
-        <Route path='/admin' element={<AdminLayout />}>
-          <Route
-            index
-            element={<Navigate to='dashboard' replace />}
-          />
+                {/* Student Routes */}
+                <Route
+                    path='/student'
+                    element={
+                        <RequireAuth role='student'>
+                            <StudentLayout />
+                        </RequireAuth>
+                    }
+                >
+                    <Route
+                        index
+                        element={<Navigate to='dashboard' replace />}
+                    />
 
-          <Route path='dashboard' element={<AdminDashboard />} />
+                    <Route path='dashboard' element={<StudentDashboard />} />
 
-          {/* Browse Events */}
-          <Route path='events' element={<Events />} />
-          <Route path='events/:id' element={<EventDetails />} />
+                    {/* Browse Events */}
+                    <Route path='events' element={<Events />} />
+                    <Route path='events/:id' element={<EventDetails />} />
 
-          {/* Manage Events */}
-          <Route path='manage-events' element={<ManageEvents />} />
+                    <Route path='my-events' element={<MyEvents />} />
+                    <Route path='submit-event' element={<SubmitEvent />} />
 
-          <Route path='users' element={<ManageUsers />} />
-          <Route path='categories' element={<ManageCategories />} />
-          <Route path='universities' element={<ManageUniversities />} />
-        </Route>
+                    <Route
+                        path='notifications-settings'
+                        element={<NotificationSettings />}
+                    />
 
-        {/* 404 Not Found */}
-        <Route
-          path='*'
-          element={
-            <div className='flex min-h-screen items-center justify-center'>
-              <h1 className='text-3xl font-bold text-gray-800'>
-                404 - Page Not Found
-              </h1>
-            </div>
-          }
-        />
+                    <Route path='notifications' element={<Notifications />} />
+                    <Route path='profile' element={<StudentProfile />} />
+                </Route>
 
-      </Routes>
-    </BrowserRouter>
-  )
+                {/* Admin Routes */}
+                <Route
+                    path='/admin'
+                    element={
+                        <RequireAuth role='admin'>
+                            <AdminLayout />
+                        </RequireAuth>
+                    }
+                >
+                    <Route
+                        index
+                        element={<Navigate to='dashboard' replace />}
+                    />
+
+                    <Route path='dashboard' element={<AdminDashboard />} />
+
+                    {/* Browse Events */}
+                    <Route path='events' element={<Events />} />
+                    <Route path='events/:id' element={<EventDetails />} />
+
+                    {/* Manage Events */}
+                    <Route path='manage-events' element={<ManageEvents />} />
+
+                    <Route path='users' element={<ManageUsers />} />
+                    <Route path='categories' element={<ManageCategories />} />
+                    <Route path='universities' element={<ManageUniversities />} />
+                </Route>
+
+                {/* 404 Not Found */}
+                <Route
+                    path='*'
+                    element={
+                        <div className='flex min-h-screen items-center justify-center'>
+                            <h1 className='text-3xl font-bold text-gray-800'>
+                                404 - Page Not Found
+                            </h1>
+                        </div>
+                    }
+                />
+
+            </Routes>
+        </BrowserRouter>
+    )
 }
 
 export default App
