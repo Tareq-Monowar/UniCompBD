@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+
 function Signup() {
   const navigate = useNavigate()
 
@@ -9,26 +11,37 @@ function Signup() {
   const [university, setUniversity] = useState('')
   const [department, setDepartment] = useState('')
   const [universities, setUniversities] = useState([])
+  const [universitiesLoading, setUniversitiesLoading] = useState(true)
+
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+
   const [message, setMessage] = useState('')
   const [messageType, setMessageType] = useState('error')
   const [loading, setLoading] = useState(false)
 
-  // Load universities from localStorage
+  // Load universities from PostgreSQL through API
   useEffect(() => {
-    try {
-      const savedUniversities = JSON.parse(
-        localStorage.getItem('universities') || '[]'
-      )
+    const fetchUniversities = async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/universities`)
+        const data = await response.json()
 
-      if (Array.isArray(savedUniversities)) {
-        setUniversities(savedUniversities)
+        if (!response.ok) {
+          throw new Error(data.message || 'Failed to load universities')
+        }
+
+        setUniversities(data.universities || [])
+      } catch (error) {
+        setMessage(error.message || 'Unable to load universities')
+        setMessageType('error')
+      } finally {
+        setUniversitiesLoading(false)
       }
-    } catch {
-      setUniversities([])
     }
+
+    fetchUniversities()
   }, [])
 
   const selectedUniversity = universities.find(
@@ -68,37 +81,60 @@ function Signup() {
       return
     }
 
-    // Validate university email domain
+    // Frontend email domain validation
     const emailDomain = email.trim().toLowerCase().split('@')[1]
-    const validDomains = selectedUniversity.emailDomains || []
 
-    if (!emailDomain || !validDomains.includes(emailDomain)) {
+    if (
+      !emailDomain ||
+      emailDomain !== selectedUniversity.email_domain.toLowerCase()
+    ) {
       setMessage(
-        `Please use a valid ${selectedUniversity.shortName || selectedUniversity.name} university email.`
+        `Please use a valid ${selectedUniversity.short_name || selectedUniversity.name} university email.`
       )
       return
     }
 
     setLoading(true)
 
-    // Demo registration data
-    const userData = {
-      name: name.trim(),
-      university: selectedUniversity.name,
-      department: department.trim(),
-      email: email.trim().toLowerCase(),
-    }
+    try {
+      const response = await fetch(`${API_URL}/api/auth/register`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          password,
+          confirmPassword,
+          uni_id: university,
+          department: department.trim()
+        })
+      })
 
-    console.log('Registration Data:', userData)
+      const data = await response.json()
 
-    // Backend registration will be added later
-    setTimeout(() => {
-      setLoading(false)
+      if (!response.ok) {
+        throw new Error(data.message || 'Registration failed')
+      }
+
       setMessageType('success')
-      setMessage(
-        'Your registration details are valid. Backend registration will be connected later.'
-      )
-    }, 1000)
+      setMessage('Account created successfully! You can now login.')
+
+      // Clear form after successful registration
+      setName('')
+      setUniversity('')
+      setDepartment('')
+      setEmail('')
+      setPassword('')
+      setConfirmPassword('')
+
+    } catch (error) {
+      setMessageType('error')
+      setMessage(error.message || 'Something went wrong')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -170,8 +206,13 @@ function Signup() {
               }}
               className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               required
+              disabled={universitiesLoading}
             >
-              <option value="">Select your university</option>
+              <option value="">
+                {universitiesLoading
+                  ? 'Loading universities...'
+                  : 'Select your university'}
+              </option>
 
               {universities.map((item) => (
                 <option key={item.id} value={String(item.id)}>
@@ -180,7 +221,7 @@ function Signup() {
               ))}
             </select>
 
-            {universities.length === 0 && (
+            {!universitiesLoading && universities.length === 0 && (
               <p className="mt-2 text-xs text-red-500">
                 No universities available. Please contact the administrator.
               </p>
@@ -221,7 +262,7 @@ function Signup() {
               type="email"
               placeholder={
                 selectedUniversity
-                  ? `example@${selectedUniversity.emailDomains?.[0] || 'university.edu'}`
+                  ? `example@${selectedUniversity.email_domain}`
                   : 'example@student.university.edu'
               }
               value={email}
@@ -232,8 +273,7 @@ function Signup() {
 
             {selectedUniversity && (
               <p className="mt-2 text-xs text-gray-500">
-                Accepted domain(s):{' '}
-                {selectedUniversity.emailDomains?.join(', ') || 'Not configured'}
+                Accepted domain: {selectedUniversity.email_domain}
               </p>
             )}
           </div>
@@ -297,7 +337,7 @@ function Signup() {
           {/* Signup Button */}
           <button
             type="submit"
-            disabled={loading || universities.length === 0}
+            disabled={loading || universitiesLoading || universities.length === 0}
             className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? 'Creating Account...' : 'Create Account'}

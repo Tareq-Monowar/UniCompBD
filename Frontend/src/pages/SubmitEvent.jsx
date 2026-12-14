@@ -9,12 +9,13 @@ const initialFormData = {
   university: '',
   category: '',
   venue: '',
+  organizer:'',
   eventDate: '',
+  registrationStartDate:'',
   registrationDeadline: '',
   registrationLink: '',
   facebookLink: '',
   contact: '',
-  tags: '',
 }
 
 function SubmitEvent() {
@@ -320,6 +321,25 @@ function SubmitEvent() {
                   />
                 </div>
 
+
+                <div>
+                  <label htmlFor='venue' className='mb-2 block text-sm font-medium text-gray-700'>
+                    Venue  <span className='text-red-500'>*</span>
+                  </label>
+
+                  <input
+                    id='organizer'
+                    name='organizer'
+                    type='text'
+                    value={formData.organizer}
+                    onChange={handleChange}
+                    placeholder='Organizer'
+                    required
+                    className='w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
+                  />
+                </div>
+
+
                 <div>
                   <label htmlFor='eventDate' className='mb-2 block text-sm font-medium text-gray-700'>
                     Event Date <span className='text-red-500'>*</span>
@@ -336,6 +356,24 @@ function SubmitEvent() {
                     className='w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
                   />
                 </div>
+
+                <div>
+                  <label htmlFor='registrationDeadline' className='mb-2 block text-sm font-medium text-gray-700'>
+                    Registration Startdate <span className='text-red-500'>*</span>
+                  </label>
+
+                  <input
+                    id='registrationStartDate'
+                    name='registrationStartDate'
+                    type='date'
+                    min={today}
+                    max={formData.eventDate || undefined}
+                    value={formData.registrationStartDate}
+                    onChange={handleChange}
+                    required
+                    className='w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
+                  />
+                </div>                
 
                 <div>
                   <label htmlFor='registrationDeadline' className='mb-2 block text-sm font-medium text-gray-700'>
@@ -473,27 +511,6 @@ function SubmitEvent() {
                   </button>
                 </div>
               )}
-            </div>
-
-            {/* Tags */}
-            <div className='mb-8'>
-              <label htmlFor='tags' className='mb-2 block text-sm font-medium text-gray-700'>
-                Tags
-              </label>
-
-              <input
-                id='tags'
-                name='tags'
-                type='text'
-                value={formData.tags}
-                onChange={handleChange}
-                placeholder='e.g. programming, SUST, ICPC'
-                className='w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
-              />
-
-              <p className='mt-2 text-xs text-gray-500'>
-                Separate multiple tags with commas.
-              </p>
             </div>
 
             {/* Message */}

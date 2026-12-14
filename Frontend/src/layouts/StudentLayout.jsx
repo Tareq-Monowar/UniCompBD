@@ -39,6 +39,11 @@ function StudentLayout() {
       icon: PlusCircle,
     },
     {
+      name: 'NotificationsSettings',
+      path: '/student/notifications-settings',
+      icon: Bell,
+    },
+    {
       name: 'Notifications',
       path: '/student/notifications',
       icon: Bell,

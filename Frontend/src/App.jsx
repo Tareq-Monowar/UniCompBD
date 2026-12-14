@@ -16,6 +16,7 @@ import StudentDashboard from './pages/Student/StudentDashboard'
 import MyEvents from './pages/Student/MyEvents'
 import StudentProfile from './pages/Student/StudentProfile'
 import NotificationSettings from './pages/Student/NotificationSettings'
+import Notifications from './pages/Student/Notifications'
 import SubmitEvent from './pages/SubmitEvent'
 
 // Admin Pages
@@ -60,7 +61,9 @@ function App() {
 
           <Route path='my-events' element={<MyEvents />} />
           <Route path='submit-event' element={<SubmitEvent />} />
-          <Route path='notifications' element={<NotificationSettings />} />
+          <Route path='notifications-settings' element={<NotificationSettings />} />
+          <Route path='notifications'  element={<Notifications />}
+/>
           <Route path='profile' element={<StudentProfile />} />
         </Route>
 

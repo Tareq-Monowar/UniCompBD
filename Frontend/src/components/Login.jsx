@@ -1,7 +1,8 @@
-
 import { useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { X } from 'lucide-react'
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000'
 
 function Login() {
   const navigate = useNavigate()
@@ -13,22 +14,38 @@ function Login() {
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
 
-  const onSubmitHandler = (e) => {
+  const onSubmitHandler = async (e) => {
     e.preventDefault()
 
     setMessage('')
     setLoading(true)
 
-    // Temporary demo authentication
-    setTimeout(() => {
-      // Save demo authentication data
-      localStorage.setItem('token', 'demo-token')
+    try {
+      const response = await fetch(`${API_URL}/api/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password,
+          role: role.toLowerCase()
+        })
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Login failed')
+      }
+
+      // Save authentication data
+      localStorage.setItem('token', data.token)
       localStorage.setItem('role', role)
+      localStorage.setItem('user', JSON.stringify(data.user))
 
-      setLoading(false)
-
-      if (role === 'Student') {
-        // Return to the page the student originally wanted
+      // Redirect according to role
+      if (data.user.role === 'student') {
         const requestedPath = location.state?.from
 
         navigate(
@@ -40,13 +57,19 @@ function Login() {
       } else {
         navigate('/admin/dashboard', { replace: true })
       }
-    }, 1000)
+
+    } catch (error) {
+      setMessage(error.message || 'Something went wrong')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
     <div className="flex min-h-[calc(100vh-64px)] items-center justify-center bg-gray-50 px-4 py-12">
       <div className="relative w-full max-w-md rounded-2xl bg-white p-8 shadow-lg">
 
+        {/* Close Button */}
         <button
           type="button"
           onClick={() => navigate('/')}
@@ -56,6 +79,7 @@ function Login() {
           <X className="h-5 w-5" />
         </button>
 
+        {/* Heading */}
         <div className="mb-7 text-center">
           <h1 className="text-2xl font-bold text-gray-900">
             UniComp<span className="text-blue-600">BD</span>
@@ -66,10 +90,14 @@ function Login() {
           </p>
         </div>
 
+        {/* Role Selection */}
         <div className="mb-6 flex rounded-lg bg-gray-100 p-1">
           <button
             type="button"
-            onClick={() => setRole('Student')}
+            onClick={() => {
+              setRole('Student')
+              setMessage('')
+            }}
             className={`w-1/2 rounded-md px-4 py-2 text-sm font-medium transition ${
               role === 'Student'
                 ? 'bg-white text-blue-600 shadow-sm'
@@ -81,7 +109,10 @@ function Login() {
 
           <button
             type="button"
-            onClick={() => setRole('Admin')}
+            onClick={() => {
+              setRole('Admin')
+              setMessage('')
+            }}
             className={`w-1/2 rounded-md px-4 py-2 text-sm font-medium transition ${
               role === 'Admin'
                 ? 'bg-white text-green-600 shadow-sm'
@@ -97,6 +128,8 @@ function Login() {
         </h2>
 
         <form onSubmit={onSubmitHandler}>
+
+          {/* Email */}
           <div className="mb-4">
             <label
               htmlFor="email"
@@ -116,6 +149,7 @@ function Login() {
             />
           </div>
 
+          {/* Password */}
           <div className="mb-4">
             <label
               htmlFor="password"
@@ -135,12 +169,17 @@ function Login() {
             />
           </div>
 
+          {/* Error Message */}
           {message && (
-            <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
+            <p
+              role="alert"
+              className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600"
+            >
               {message}
             </p>
           )}
 
+          {/* Login Button */}
           <button
             type="submit"
             disabled={loading}
@@ -149,6 +188,7 @@ function Login() {
             {loading ? 'Logging in...' : 'Login'}
           </button>
 
+          {/* Signup */}
           <p className="mt-5 text-center text-sm text-gray-600">
             Not registered?{' '}
             <Link
@@ -158,6 +198,7 @@ function Login() {
               Sign up
             </Link>
           </p>
+
         </form>
       </div>
     </div>

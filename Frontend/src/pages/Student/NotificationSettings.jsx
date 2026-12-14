@@ -3,39 +3,44 @@ import { useEffect, useState } from 'react'
 import {
   Bell,
   Mail,
-  CalendarDays,
-  CheckCircle,
-  Megaphone,
   Save,
   RotateCcw,
 } from 'lucide-react'
 
 const defaultSettings = {
-  inApp: true,
+  website: true,
   email: true,
-  eventUpdates: true,
-  upcomingReminders: true,
-  newEvents: false,
 }
 
 function NotificationSettings() {
   const [settings, setSettings] = useState(defaultSettings)
   const [saved, setSaved] = useState(false)
+  const [isLoaded, setIsLoaded] = useState(false)
 
   // Load saved settings
   useEffect(() => {
-    const storedSettings = localStorage.getItem('notificationSettings')
+    const storedSettings = localStorage.getItem(
+      'notificationSettings'
+    )
 
     if (storedSettings) {
       try {
+        const parsedSettings = JSON.parse(storedSettings)
+
         setSettings({
-          ...defaultSettings,
-          ...JSON.parse(storedSettings),
+          website:
+            parsedSettings.website ??
+            parsedSettings.inApp ??
+            defaultSettings.website,
+          email:
+            parsedSettings.email ?? defaultSettings.email,
         })
       } catch {
         localStorage.removeItem('notificationSettings')
       }
     }
+
+    setIsLoaded(true)
   }, [])
 
   // Handle toggle changes
@@ -61,37 +66,16 @@ function NotificationSettings() {
   // Reset settings
   const handleReset = () => {
     setSettings(defaultSettings)
+
     localStorage.setItem(
       'notificationSettings',
       JSON.stringify(defaultSettings)
     )
+
     setSaved(true)
   }
 
-  const notificationOptions = [
-    {
-      name: 'eventUpdates',
-      title: 'Event Status Updates',
-      description:
-        'Get notified when your submitted event is approved or rejected.',
-      icon: CheckCircle,
-    },
-    {
-      name: 'upcomingReminders',
-      title: 'Upcoming Event Reminders',
-      description:
-        'Receive reminders about upcoming university events and deadlines.',
-      icon: CalendarDays,
-    },
-    {
-      name: 'newEvents',
-      title: 'New Event Notifications',
-      description:
-        'Get updates when new events are published on UniCompBD.',
-      icon: Megaphone,
-    },
-  ]
-
+  // Reusable Toggle
   const Toggle = ({ checked, onChange }) => (
     <button
       type='button'
@@ -104,11 +88,13 @@ function NotificationSettings() {
     >
       <span
         className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-          checked ? 'left-5.5' : 'left-0.5'
+          checked ? 'left-5' : 'left-0.5'
         }`}
       />
     </button>
   )
+
+  if (!isLoaded) return null
 
   return (
     <div className='mx-auto max-w-4xl'>
@@ -126,20 +112,25 @@ function NotificationSettings() {
             </h1>
 
             <p className='mt-1 text-sm text-gray-500'>
-              Manage how and when you receive notifications.
+              Manage how you receive event notifications.
             </p>
           </div>
         </div>
       </div>
 
-      {/* Notification Channels */}
-      <div className='mb-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm'>
+      {/* Notification Settings */}
+      <div className='rounded-2xl border border-gray-200 bg-white p-6 shadow-sm'>
 
-        <h2 className='mb-5 text-lg font-semibold text-gray-900'>
+        <h2 className='mb-2 text-lg font-semibold text-gray-900'>
           Notification Channels
         </h2>
 
-        {/* In-app */}
+        <p className='mb-5 text-sm text-gray-500'>
+          Choose where you want to receive notifications
+          when an event is approved by an admin.
+        </p>
+
+        {/* Website Notification */}
         <div className='flex items-center justify-between gap-4 border-b border-gray-100 py-5'>
           <div className='flex items-start gap-4'>
             <div className='rounded-lg bg-blue-50 p-3'>
@@ -148,22 +139,24 @@ function NotificationSettings() {
 
             <div>
               <h3 className='font-medium text-gray-800'>
-                In-App Notifications
+                Website Notifications
               </h3>
 
               <p className='mt-1 text-sm text-gray-500'>
-                Receive notifications inside your UniCompBD account.
+                Receive notifications inside your UniCompBD
+                account when a new event is approved.
+                Click the notification to view event details.
               </p>
             </div>
           </div>
 
           <Toggle
-            checked={settings.inApp}
-            onChange={() => handleToggle('inApp')}
+            checked={settings.website}
+            onChange={() => handleToggle('website')}
           />
         </div>
 
-        {/* Email */}
+        {/* Email Notification */}
         <div className='flex items-center justify-between gap-4 py-5'>
           <div className='flex items-start gap-4'>
             <div className='rounded-lg bg-green-50 p-3'>
@@ -176,7 +169,8 @@ function NotificationSettings() {
               </h3>
 
               <p className='mt-1 text-sm text-gray-500'>
-                Receive updates through your registered email address.
+                Receive email notifications at your registered
+                email address when an event is approved.
               </p>
             </div>
           </div>
@@ -188,64 +182,20 @@ function NotificationSettings() {
         </div>
       </div>
 
-      {/* Notification Types */}
-      <div className='mb-6 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm'>
-
-        <h2 className='mb-2 text-lg font-semibold text-gray-900'>
-          Notification Preferences
-        </h2>
-
-        <p className='mb-5 text-sm text-gray-500'>
-          Select which types of notifications you want to receive.
-        </p>
-
-        <div className='divide-y divide-gray-100'>
-          {notificationOptions.map((item) => {
-            const Icon = item.icon
-
-            return (
-              <div
-                key={item.name}
-                className='flex items-center justify-between gap-4 py-5'
-              >
-                <div className='flex items-start gap-4'>
-                  <div className='rounded-lg bg-gray-100 p-3'>
-                    <Icon className='h-5 w-5 text-gray-600' />
-                  </div>
-
-                  <div>
-                    <h3 className='font-medium text-gray-800'>
-                      {item.title}
-                    </h3>
-
-                    <p className='mt-1 text-sm text-gray-500'>
-                      {item.description}
-                    </p>
-                  </div>
-                </div>
-
-                <Toggle
-                  checked={settings[item.name]}
-                  onChange={() => handleToggle(item.name)}
-                />
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
       {/* Information */}
-      <div className='mb-6 rounded-xl border border-blue-100 bg-blue-50 p-4'>
+      <div className='mt-6 rounded-xl border border-blue-100 bg-blue-50 p-4'>
         <p className='text-sm text-blue-800'>
-          <strong>Note:</strong> Turning off a notification channel
-          disables that delivery method. Your notification preferences
-          are saved in this browser for now. Actual emails and in-app
-          alerts will work after backend integration.
+          <strong>Note:</strong> Website and email notifications
+          can be enabled or disabled independently.
+          Your preferences are currently saved in this browser.
+          Actual notifications will be available after backend
+          integration.
         </p>
       </div>
 
       {/* Actions */}
-      <div className='flex flex-wrap items-center justify-between gap-4'>
+      <div className='mt-6 flex flex-wrap items-center justify-between gap-4'>
+
         <button
           type='button'
           onClick={handleReset}
@@ -256,9 +206,13 @@ function NotificationSettings() {
         </button>
 
         <div className='flex items-center gap-3'>
-          {saved && (
+          {saved ? (
             <span className='text-sm font-medium text-green-600'>
               Settings saved!
+            </span>
+          ) : (
+            <span className='text-sm text-gray-500'>
+              Unsaved changes
             </span>
           )}
 
@@ -271,8 +225,8 @@ function NotificationSettings() {
             Save Settings
           </button>
         </div>
-      </div>
 
+      </div>
     </div>
   )
 }
