@@ -7,6 +7,8 @@ import {
   RotateCcw,
 } from 'lucide-react'
 
+const API_URL = import.meta.env.VITE_API_URL
+
 const defaultSettings = {
   website: true,
   email: true,
@@ -14,33 +16,62 @@ const defaultSettings = {
 
 function NotificationSettings() {
   const [settings, setSettings] = useState(defaultSettings)
-  const [saved, setSaved] = useState(false)
   const [isLoaded, setIsLoaded] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [error, setError] = useState('')
+  const [successMessage, setSuccessMessage] = useState('')
 
-  // Load saved settings
+  const getToken = () => localStorage.getItem('token')
+
+  // Load settings from backend
   useEffect(() => {
-    const storedSettings = localStorage.getItem(
-      'notificationSettings'
-    )
+    const fetchSettings = async () => {
+      const token = getToken()
 
-    if (storedSettings) {
+      if (!token) {
+        setError('Please login to view notification settings.')
+        setIsLoaded(true)
+        return
+      }
+
       try {
-        const parsedSettings = JSON.parse(storedSettings)
+        const response = await fetch(
+          `${API_URL}/api/notifications/settings`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        )
+
+        const data = await response.json()
+
+        if (!response.ok || !data.success) {
+          throw new Error(
+            data.message || 'Failed to load notification settings.'
+          )
+        }
+
+        const savedSettings =
+          data.settings || data.data?.settings || data.data || {}
 
         setSettings({
           website:
-            parsedSettings.website ??
-            parsedSettings.inApp ??
+            savedSettings.website_enabled ??
             defaultSettings.website,
           email:
-            parsedSettings.email ?? defaultSettings.email,
+            savedSettings.email_enabled ??
+            defaultSettings.email,
         })
-      } catch {
-        localStorage.removeItem('notificationSettings')
+      } catch (err) {
+        setError(err.message || 'Something went wrong.')
+      } finally {
+        setIsLoaded(true)
       }
     }
 
-    setIsLoaded(true)
+    fetchSettings()
   }, [])
 
   // Handle toggle changes
@@ -51,40 +82,78 @@ function NotificationSettings() {
     }))
 
     setSaved(false)
+    setError('')
+    setSuccessMessage('')
   }
 
-  // Save settings
+  // Save settings to backend
+  const saveSettings = async (newSettings) => {
+    const token = getToken()
+
+    if (!token) {
+      setError('Please login again.')
+      return
+    }
+
+    setIsSaving(true)
+    setError('')
+    setSuccessMessage('')
+    setSaved(false)
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/notifications/settings`,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            website_enabled: newSettings.website,
+            email_enabled: newSettings.email,
+          }),
+        }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.message || 'Failed to save notification settings.'
+        )
+      }
+
+      setSettings(newSettings)
+      setSaved(true)
+      setSuccessMessage('Settings saved successfully!')
+    } catch (err) {
+      setError(err.message || 'Something went wrong.')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
   const handleSave = () => {
-    localStorage.setItem(
-      'notificationSettings',
-      JSON.stringify(settings)
-    )
-
-    setSaved(true)
+    saveSettings(settings)
   }
 
-  // Reset settings
+  // Reset settings and save defaults to backend
   const handleReset = () => {
-    setSettings(defaultSettings)
-
-    localStorage.setItem(
-      'notificationSettings',
-      JSON.stringify(defaultSettings)
-    )
-
-    setSaved(true)
+    saveSettings(defaultSettings)
   }
 
   // Reusable Toggle
-  const Toggle = ({ checked, onChange }) => (
+  const Toggle = ({ checked, onChange, disabled }) => (
     <button
       type='button'
-      onClick={onChange}
       role='switch'
       aria-checked={checked}
+      disabled={disabled}
+      onClick={onChange}
       className={`relative h-6 w-11 shrink-0 rounded-full transition ${
         checked ? 'bg-blue-600' : 'bg-gray-300'
-      }`}
+      } ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}
     >
       <span
         className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
@@ -94,7 +163,13 @@ function NotificationSettings() {
     </button>
   )
 
-  if (!isLoaded) return null
+  if (!isLoaded) {
+    return (
+      <div className='py-16 text-center text-sm text-gray-500'>
+        Loading notification settings...
+      </div>
+    )
+  }
 
   return (
     <div className='mx-auto max-w-4xl'>
@@ -153,6 +228,7 @@ function NotificationSettings() {
           <Toggle
             checked={settings.website}
             onChange={() => handleToggle('website')}
+            disabled={isSaving}
           />
         </div>
 
@@ -178,6 +254,7 @@ function NotificationSettings() {
           <Toggle
             checked={settings.email}
             onChange={() => handleToggle('email')}
+            disabled={isSaving}
           />
         </div>
       </div>
@@ -187,11 +264,16 @@ function NotificationSettings() {
         <p className='text-sm text-blue-800'>
           <strong>Note:</strong> Website and email notifications
           can be enabled or disabled independently.
-          Your preferences are currently saved in this browser.
-          Actual notifications will be available after backend
-          integration.
+          Your preferences are saved to your UniCompBD account.
         </p>
       </div>
+
+      {/* Error Message */}
+      {error && (
+        <div className='mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700'>
+          {error}
+        </div>
+      )}
 
       {/* Actions */}
       <div className='mt-6 flex flex-wrap items-center justify-between gap-4'>
@@ -199,18 +281,21 @@ function NotificationSettings() {
         <button
           type='button'
           onClick={handleReset}
-          className='flex items-center gap-2 rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-100'
+          disabled={isSaving}
+          className='flex items-center gap-2 rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60'
         >
           <RotateCcw className='h-4 w-4' />
           Reset Defaults
         </button>
 
-        <div className='flex items-center gap-3'>
-          {saved ? (
+        <div className='flex flex-wrap items-center gap-3'>
+          {successMessage && (
             <span className='text-sm font-medium text-green-600'>
-              Settings saved!
+              {successMessage}
             </span>
-          ) : (
+          )}
+
+          {!saved && !successMessage && (
             <span className='text-sm text-gray-500'>
               Unsaved changes
             </span>
@@ -219,10 +304,11 @@ function NotificationSettings() {
           <button
             type='button'
             onClick={handleSave}
-            className='flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700'
+            disabled={isSaving}
+            className='flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60'
           >
             <Save className='h-4 w-4' />
-            Save Settings
+            {isSaving ? 'Saving...' : 'Save Settings'}
           </button>
         </div>
 

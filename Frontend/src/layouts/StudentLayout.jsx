@@ -1,6 +1,11 @@
 
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import {
+  NavLink,
+  Outlet,
+  useNavigate,
+  useLocation,
+} from 'react-router-dom'
 
 import {
   LayoutDashboard,
@@ -37,46 +42,65 @@ function getInitials(name = 'Student') {
 function StudentLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [user, setUser] = useState(getStoredUser)
+  const [unreadCount, setUnreadCount] = useState(0)
 
   const navigate = useNavigate()
+  const location = useLocation()
 
-  const navItems = [
-    {
-      name: 'Dashboard',
-      path: '/student/dashboard',
-      icon: LayoutDashboard,
-    },
-    {
-      name: 'Browse Events',
-      path: '/student/events',
-      icon: CalendarDays,
-    },
-    {
-      name: 'My Events',
-      path: '/student/my-events',
-      icon: CalendarDays,
-    },
-    {
-      name: 'Submit Event',
-      path: '/student/submit-event',
-      icon: PlusCircle,
-    },
-    {
-      name: 'Notification Settings',
-      path: '/student/notifications-settings',
-      icon: Settings,
-    },
-    {
-      name: 'Notifications',
-      path: '/student/notifications',
-      icon: Bell,
-    },
-    {
-      name: 'My Profile',
-      path: '/student/profile',
-      icon: UserRound,
-    },
-  ]
+  // Fetch unread notification count
+  useEffect(() => {
+    const fetchUnreadCount = async () => {
+      const token = localStorage.getItem('token')
+
+      if (!token) {
+        setUnreadCount(0)
+        return
+      }
+
+      try {
+        const response = await fetch(
+          `${API_URL}/api/notifications/unread-count`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        )
+
+        const data = await response.json()
+
+        if (!response.ok || !data.success) {
+          throw new Error(
+            data.message || 'Failed to fetch unread count.'
+          )
+        }
+
+        const count =
+          data.unreadCount ??
+          data.data?.unreadCount ??
+          0
+
+        setUnreadCount(Number(count) || 0)
+      } catch (error) {
+        console.error('Failed to fetch unread count:', error)
+      }
+    }
+
+    fetchUnreadCount()
+
+    // Listen for notification read updates
+    window.addEventListener(
+      'notifications:updated',
+      fetchUnreadCount
+    )
+
+    return () => {
+      window.removeEventListener(
+        'notifications:updated',
+        fetchUnreadCount
+      )
+    }
+  }, [location.pathname])
 
   // Fetch latest logged-in user information
   useEffect(() => {
@@ -115,11 +139,52 @@ function StudentLayout() {
     localStorage.removeItem('role')
     localStorage.removeItem('user')
 
+    setUnreadCount(0)
     setSidebarOpen(false)
+
     navigate('/login', { replace: true })
   }
 
   const studentName = user?.name || 'Student Name'
+
+  const navItems = [
+    {
+      name: 'Dashboard',
+      path: '/student/dashboard',
+      icon: LayoutDashboard,
+    },
+    {
+      name: 'Browse Events',
+      path: '/student/events',
+      icon: CalendarDays,
+    },
+    {
+      name: 'My Events',
+      path: '/student/my-events',
+      icon: CalendarDays,
+    },
+    {
+      name: 'Submit Event',
+      path: '/student/submit-event',
+      icon: PlusCircle,
+    },
+    {
+      name: 'Notification Settings',
+      path: '/student/notifications-settings',
+      icon: Settings,
+    },
+    {
+      name: 'Notifications',
+      path: '/student/notifications',
+      icon: Bell,
+      notification: true,
+    },
+    {
+      name: 'My Profile',
+      path: '/student/profile',
+      icon: UserRound,
+    },
+  ]
 
   return (
     <div className='flex min-h-screen bg-gray-50'>
@@ -174,15 +239,23 @@ function StudentLayout() {
                 end={item.path !== '/student/events'}
                 onClick={() => setSidebarOpen(false)}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition ${
+                  `flex items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm font-medium transition ${
                     isActive
                       ? 'bg-blue-50 text-blue-600'
                       : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                   }`
                 }
               >
-                <Icon className='h-5 w-5 shrink-0' />
-                {item.name}
+                <span className='flex min-w-0 items-center gap-3'>
+                  <Icon className='h-5 w-5 shrink-0' />
+                  {item.name}
+                </span>
+
+                {item.notification && unreadCount > 0 && (
+                  <span className='flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-xs font-semibold text-white'>
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
               </NavLink>
             )
           })}
@@ -228,7 +301,23 @@ function StudentLayout() {
           </div>
 
           {/* Student Information */}
-          <div className='flex items-center gap-3'>
+          <div className='flex items-center gap-4'>
+
+            {/* Notification Bell */}
+            <NavLink
+              to='/student/notifications'
+              aria-label={`Notifications, ${unreadCount} unread`}
+              className='relative rounded-full p-2 text-gray-600 transition hover:bg-gray-100 hover:text-blue-600'
+            >
+              <Bell className='h-6 w-6' />
+
+              {unreadCount > 0 && (
+                <span className='absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-semibold text-white'>
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </NavLink>
+
             <div className='hidden text-right sm:block'>
               <p className='text-sm font-semibold text-gray-800'>
                 {studentName}

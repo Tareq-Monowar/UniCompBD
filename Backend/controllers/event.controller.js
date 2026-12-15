@@ -820,3 +820,40 @@ export const getAdminEventById = async (req, res) => {
         })
     }
 }
+
+
+
+// ==========================================
+// 10. Get Homepage Statistics (Public)
+// ==========================================
+
+export const getHomeStats = async (req, res) => {
+    try {
+        const result = await pool.query(`
+            SELECT
+                (SELECT COUNT(*)::int
+                 FROM events
+                 WHERE status = 'approved') AS total_events,
+
+                (SELECT COUNT(*)::int
+                 FROM universities) AS total_universities,
+
+                (SELECT COUNT(*)::int
+                 FROM users
+                 WHERE role = 'student') AS total_students
+        `)
+
+        return res.status(200).json({
+            success: true,
+            stats: result.rows[0]
+        })
+    } catch (error) {
+        console.error('Get homepage stats error:', error)
+
+        return res.status(500).json({
+            success: false,
+            message: 'Internal server error.'
+        })
+    }
+}
+

@@ -10,7 +10,8 @@ import {
     reviewEvent,
     updateMyEvent,
     deleteMyEvent,
-    getAdminEventById
+    getAdminEventById,
+    getHomeStats
 } from '../controllers/event.controller.js'
 
 import { verifyToken } from '../middleware/auth.middleware.js'
@@ -21,6 +22,9 @@ const router = express.Router()
 
 // Public
 router.get('/', getAllEvents)
+
+// Public homepage statistics
+router.get('/home-stats', getHomeStats)
 
 // Student
 router.get(

@@ -1,90 +1,193 @@
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Bell,
   Clock,
   CalendarDays,
-  ArrowRight,
   Inbox,
 } from 'lucide-react'
 
-// Temporary Dummy Data
-const initialNotifications = [
-  {
-    id: 1,
-    eventId: 1,
-    submittedBy: 'Rahim Uddin',
-    eventTitle: 'SUST CSE Fest 2026',
-    message: 'submitted a new event.',
-    time: '2 minutes ago',
-    isRead: false,
-  },
-  {
-    id: 2,
-    eventId: 2,
-    submittedBy: 'Karim Ahmed',
-    eventTitle: 'BUET Datathon 2026',
-    message: 'submitted a new event.',
-    time: '15 minutes ago',
-    isRead: false,
-  },
-  {
-    id: 3,
-    eventId: 3,
-    submittedBy: 'Nusrat Jahan',
-    eventTitle: 'National AI Competition',
-    message: 'submitted a new event.',
-    time: '1 hour ago',
-    isRead: false,
-  },
-  {
-    id: 4,
-    eventId: 4,
-    submittedBy: 'Sakib Hasan',
-    eventTitle: 'National Programming Contest',
-    message: 'submitted a new event.',
-    time: 'Yesterday',
-    isRead: true,
-  },
-]
+const API_URL = import.meta.env.VITE_API_URL
+
+// Format timestamp into relative time
+function formatRelativeTime(dateValue) {
+  if (!dateValue) return ''
+
+  const date = new Date(dateValue)
+
+  if (Number.isNaN(date.getTime())) return ''
+
+  const seconds = Math.floor((Date.now() - date.getTime()) / 1000)
+
+  if (seconds < 60) return 'Just now'
+
+  const minutes = Math.floor(seconds / 60)
+
+  if (minutes < 60) {
+    return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} ago`
+  }
+
+  const hours = Math.floor(minutes / 60)
+
+  if (hours < 24) {
+    return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`
+  }
+
+  const days = Math.floor(hours / 24)
+
+  if (days < 7) {
+    return `${days} ${days === 1 ? 'day' : 'days'} ago`
+  }
+
+  return date.toLocaleDateString()
+}
+
+// Format PostgreSQL DATE without timezone shifting
+function formatEventDate(dateValue) {
+  if (!dateValue) return ''
+
+  const [year, month, day] = dateValue.split('-')
+
+  if (!year || !month || !day) return ''
+
+  return `${day}/${month}/${year}`
+}
 
 function Notifications() {
   const navigate = useNavigate()
 
-  const [notifications, setNotifications] = useState(
-    initialNotifications
-  )
-
+  const [notifications, setNotifications] = useState([])
   const [activeFilter, setActiveFilter] = useState('All')
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [openingId, setOpeningId] = useState(null)
+
+  // Fetch notifications from backend
+  const fetchNotifications = async () => {
+    const token = localStorage.getItem('token')
+
+    if (!token) {
+      setError('Please login to view notifications.')
+      setIsLoading(false)
+      return
+    }
+
+    try {
+      setIsLoading(true)
+      setError('')
+
+      const response = await fetch(
+        `${API_URL}/api/notifications`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.message || 'Failed to load notifications.'
+        )
+      }
+
+      const notificationList =
+        data.notifications || data.data?.notifications || []
+
+      setNotifications(notificationList)
+    } catch (err) {
+      setError(err.message || 'Something went wrong.')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchNotifications()
+  }, [])
 
   // Count unread notifications
   const unreadCount = notifications.filter(
-    (notification) => !notification.isRead
+    (notification) => !notification.is_read
   ).length
 
   // Filter notifications
   const filteredNotifications = notifications.filter(
     (notification) => {
       if (activeFilter === 'Unread') {
-        return !notification.isRead
+        return !notification.is_read
       }
 
       return true
     }
   )
 
-  // Open event details and automatically mark as read
-  const handleNotificationClick = (notification) => {
-    setNotifications((previous) =>
-      previous.map((item) =>
-        item.id === notification.id
-          ? { ...item, isRead: true }
-          : item
-      )
-    )
+  // Mark notification as read and open event details
+  const handleNotificationClick = async (notification) => {
+    if (openingId !== null) return
 
-    navigate(`/student/events/${notification.eventId}`)
+    const token = localStorage.getItem('token')
+
+    if (!token) {
+      setError('Please login again.')
+      return
+    }
+
+    const notificationId = notification.id
+    const eventId = notification.event_id
+
+    if (!eventId) {
+      setError('Event information is not available.')
+      return
+    }
+
+    setOpeningId(notificationId)
+    setError('')
+
+    try {
+      // Mark as read only if it is unread
+      if (!notification.is_read) {
+        const response = await fetch(
+          `${API_URL}/api/notifications/${notificationId}/read`,
+          {
+            method: 'PATCH',
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        )
+
+        const data = await response.json()
+
+        if (!response.ok || !data.success) {
+          throw new Error(
+            data.message || 'Failed to mark notification as read.'
+          )
+        }
+
+        setNotifications((previous) =>
+          previous.map((item) =>
+            item.id === notificationId
+              ? { ...item, is_read: true }
+              : item
+          )
+        )
+
+        // Update unread count in StudentLayout
+        window.dispatchEvent(
+          new Event('notifications:updated')
+        )
+      }
+
+      navigate(`/student/events/${eventId}`)
+    } catch (err) {
+      setError(err.message || 'Something went wrong.')
+    } finally {
+      setOpeningId(null)
+    }
   }
 
   return (
@@ -115,6 +218,13 @@ function Notifications() {
         )}
       </div>
 
+      {/* Error Message */}
+      {error && (
+        <div className='mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700'>
+          {error}
+        </div>
+      )}
+
       {/* Notification List */}
       <div className='overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm'>
 
@@ -142,43 +252,39 @@ function Notifications() {
           ))}
         </div>
 
-        {/* Notifications */}
-        {filteredNotifications.length > 0 ? (
+        {/* Loading */}
+        {isLoading ? (
+          <div className='py-16 text-center text-sm text-gray-500'>
+            Loading notifications...
+          </div>
+        ) : filteredNotifications.length > 0 ? (
           <div className='divide-y divide-gray-100'>
 
-            {filteredNotifications.map((notification) => (
-              <div
-                key={notification.id}
-                onClick={() =>
-                  handleNotificationClick(notification)
-                }
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
+            {filteredNotifications.map((notification) => {
+              const isRead = notification.is_read
+
+              return (
+                <button
+                  key={notification.id}
+                  type='button'
+                  disabled={openingId !== null}
+                  onClick={() =>
                     handleNotificationClick(notification)
                   }
-                }}
-                role='button'
-                tabIndex={0}
-                className={`group cursor-pointer p-5 transition hover:bg-blue-50 ${
-                  !notification.isRead
-                    ? 'bg-blue-50/50'
-                    : 'bg-white'
-                }`}
-              >
-                <div className='flex items-start gap-4'>
+                  className={`group flex w-full items-start gap-4 p-5 text-left transition hover:bg-blue-50 disabled:cursor-wait ${
+                    !isRead ? 'bg-blue-50/50' : 'bg-white'
+                  }`}
+                >
 
                   {/* Icon */}
                   <div
                     className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${
-                      notification.isRead
-                        ? 'bg-gray-100'
-                        : 'bg-blue-100'
+                      isRead ? 'bg-gray-100' : 'bg-blue-100'
                     }`}
                   >
                     <CalendarDays
                       className={`h-6 w-6 ${
-                        notification.isRead
+                        isRead
                           ? 'text-gray-500'
                           : 'text-blue-600'
                       }`}
@@ -190,32 +296,45 @@ function Notifications() {
 
                     <div className='mb-1 flex flex-wrap items-center gap-2'>
                       <h3 className='font-semibold text-gray-900'>
-                        {notification.submittedBy}
+                        Event Approved
                       </h3>
 
-                      <span className='text-sm text-gray-600'>
-                        {notification.message}
-                      </span>
-
-                      {!notification.isRead && (
+                      {!isRead && (
                         <span className='h-2 w-2 rounded-full bg-blue-600' />
                       )}
                     </div>
 
-                    <h4 className='mb-2 font-semibold text-blue-700'>
-                      {notification.eventTitle}
+                    <h4 className='mb-1 font-semibold text-blue-700'>
+                      {notification.event_title}
                     </h4>
 
-                    <div className='mb-3 flex items-center gap-1 text-xs text-gray-500'>
-                      <Clock className='h-3.5 w-3.5' />
-                      {notification.time}
-                    </div>
-                    
-                  </div>
+                    <p className='mb-2 text-sm text-gray-600'>
+                      A new event has been approved by an admin.
+                    </p>
 
-                </div>
-              </div>
-            ))}
+                    <div className='flex flex-wrap items-center gap-3 text-xs text-gray-500'>
+                      <span className='flex items-center gap-1'>
+                        <Clock className='h-3.5 w-3.5' />
+                        {formatRelativeTime(notification.created_at)}
+                      </span>
+
+                      {notification.event_date && (
+                        <span className='flex items-center gap-1'>
+                          <CalendarDays className='h-3.5 w-3.5' />
+                          Event date: {formatEventDate(notification.event_date)}
+                        </span>
+                      )}
+                    </div>
+
+                    {openingId === notification.id && (
+                      <p className='mt-2 text-xs text-blue-600'>
+                        Opening event...
+                      </p>
+                    )}
+                  </div>
+                </button>
+              )
+            })}
 
           </div>
         ) : (
