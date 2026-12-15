@@ -1,9 +1,14 @@
+
 import pg from 'pg'
 import dotenv from 'dotenv'
 
 dotenv.config()
 
 const { Pool } = pg
+
+// PostgreSQL DATE (OID 1082) কে string হিসেবে return করবে
+// Example: 2027-01-10
+pg.types.setTypeParser(1082, (value) => value)
 
 const pool = new Pool({
     host: process.env.DB_HOST,

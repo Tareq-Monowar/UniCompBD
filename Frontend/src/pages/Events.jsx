@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { CalendarDays, MapPin, Search } from 'lucide-react'
 
+import { formatDate, getDateString } from '../utils/dateUtils'
+
 const API_URL = import.meta.env.VITE_API_URL
 
 const getToday = () => {
@@ -10,16 +12,8 @@ const getToday = () => {
     const year = date.getFullYear()
     const month = String(date.getMonth() + 1).padStart(2, '0')
     const day = String(date.getDate()).padStart(2, '0')
+
     return `${year}-${month}-${day}`
-}
-
-const getEventDate = (event) => {
-    const value = event.event_date
-    if (!value) return ''
-
-    return typeof value === 'string'
-        ? value.slice(0, 10)
-        : new Date(value).toISOString().slice(0, 10)
 }
 
 function Events() {
@@ -47,19 +41,28 @@ function Events() {
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const [eventResponse, categoryResponse, universityResponse] =
-                    await Promise.all([
-                        fetch(`${API_URL}/api/events`),
-                        fetch(`${API_URL}/api/categories`),
-                        fetch(`${API_URL}/api/universities`)
-                    ])
+                setLoading(true)
+                setError('')
 
-                const [eventData, categoryData, universityData] =
-                    await Promise.all([
-                        eventResponse.json(),
-                        categoryResponse.json(),
-                        universityResponse.json()
-                    ])
+                const [
+                    eventResponse,
+                    categoryResponse,
+                    universityResponse
+                ] = await Promise.all([
+                    fetch(`${API_URL}/api/events`),
+                    fetch(`${API_URL}/api/categories`),
+                    fetch(`${API_URL}/api/universities`)
+                ])
+
+                const [
+                    eventData,
+                    categoryData,
+                    universityData
+                ] = await Promise.all([
+                    eventResponse.json(),
+                    categoryResponse.json(),
+                    universityResponse.json()
+                ])
 
                 if (!eventResponse.ok) {
                     throw new Error(eventData.message || 'Failed to load events.')
@@ -92,22 +95,35 @@ function Events() {
 
         return events
             .filter((event) => {
-                const date = getEventDate(event)
+                const date = getDateString(event.event_date)
 
                 if (!date) return false
 
-                if (eventType === 'past' && date >= today) return false
-
-                if (eventType === 'present') {
-                    if (presentType === 'upcoming' && date <= today) return false
-                    if (presentType === 'ongoing' && date !== today) return false
-                }
-
-                if (categoryId && String(event.category_id) !== categoryId) {
+                if (eventType === 'past' && date >= today) {
                     return false
                 }
 
-                if (universityId && String(event.uni_id) !== universityId) {
+                if (eventType === 'present') {
+                    if (presentType === 'upcoming' && date <= today) {
+                        return false
+                    }
+
+                    if (presentType === 'ongoing' && date !== today) {
+                        return false
+                    }
+                }
+
+                if (
+                    categoryId &&
+                    String(event.category_id) !== categoryId
+                ) {
+                    return false
+                }
+
+                if (
+                    universityId &&
+                    String(event.uni_id) !== universityId
+                ) {
                     return false
                 }
 
@@ -124,14 +140,21 @@ function Events() {
                 return true
             })
             .sort((a, b) => {
-                const dateA = getEventDate(a)
-                const dateB = getEventDate(b)
+                const dateA = getDateString(a.event_date)
+                const dateB = getDateString(b.event_date)
 
                 return eventType === 'past'
                     ? dateB.localeCompare(dateA)
                     : dateA.localeCompare(dateB)
             })
-    }, [events, eventType, presentType, categoryId, universityId, search])
+    }, [
+        events,
+        eventType,
+        presentType,
+        categoryId,
+        universityId,
+        search
+    ])
 
     const clearFilters = () => {
         setCategoryId('')
@@ -141,19 +164,6 @@ function Events() {
         setPresentType('upcoming')
     }
 
-    const formatDate = (value) => {
-        if (!value) return 'Date not specified'
-
-        const date = new Date(`${value}T00:00:00`)
-        return Number.isNaN(date.getTime())
-            ? value
-            : date.toLocaleDateString('en-US', {
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric'
-            })
-    }
-
     return (
         <div className='min-h-screen bg-gray-50'>
             <section className='border-b bg-white'>
@@ -161,6 +171,7 @@ function Events() {
                     <h1 className='text-3xl font-bold text-gray-900 sm:text-4xl'>
                         Explore Events
                     </h1>
+
                     <p className='mt-2 text-gray-600'>
                         Discover contests, hackathons, workshops and other university events.
                     </p>
@@ -227,14 +238,20 @@ function Events() {
                 <div className='mb-8 rounded-xl bg-white p-5 shadow-sm'>
                     <div className='mb-4 flex items-center gap-2'>
                         <Search className='h-5 w-5 text-gray-500' />
-                        <h2 className='font-semibold text-gray-900'>Find Events</h2>
+                        <h2 className='font-semibold text-gray-900'>
+                            Find Events
+                        </h2>
                     </div>
 
                     <div className='grid gap-4 md:grid-cols-3'>
                         <div>
-                            <label htmlFor='event-search' className='mb-2 block text-sm font-medium text-gray-700'>
+                            <label
+                                htmlFor='event-search'
+                                className='mb-2 block text-sm font-medium text-gray-700'
+                            >
                                 Search Event
                             </label>
+
                             <input
                                 id='event-search'
                                 value={search}
@@ -245,9 +262,13 @@ function Events() {
                         </div>
 
                         <div>
-                            <label htmlFor='event-category' className='mb-2 block text-sm font-medium text-gray-700'>
+                            <label
+                                htmlFor='event-category'
+                                className='mb-2 block text-sm font-medium text-gray-700'
+                            >
                                 Search by Category
                             </label>
+
                             <select
                                 id='event-category'
                                 value={categoryId}
@@ -255,6 +276,7 @@ function Events() {
                                 className='w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm'
                             >
                                 <option value=''>All Categories</option>
+
                                 {categories.map((item) => (
                                     <option key={item.id} value={item.id}>
                                         {item.name}
@@ -264,9 +286,13 @@ function Events() {
                         </div>
 
                         <div>
-                            <label htmlFor='event-university' className='mb-2 block text-sm font-medium text-gray-700'>
+                            <label
+                                htmlFor='event-university'
+                                className='mb-2 block text-sm font-medium text-gray-700'
+                            >
                                 Search by University
                             </label>
+
                             <select
                                 id='event-university'
                                 value={universityId}
@@ -274,6 +300,7 @@ function Events() {
                                 className='w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm'
                             >
                                 <option value=''>All Universities</option>
+
                                 {universities.map((item) => (
                                     <option key={item.id} value={item.id}>
                                         {item.short_name || item.name}
@@ -292,6 +319,7 @@ function Events() {
                                 ? 'Ongoing Events'
                                 : 'Upcoming Events'}
                     </h2>
+
                     <span className='text-sm text-gray-500'>
                         {filteredEvents.length} events
                     </span>
@@ -314,7 +342,9 @@ function Events() {
                             >
                                 <div className='mb-4 flex items-center gap-2 text-sm text-gray-500'>
                                     <CalendarDays className='h-4 w-4' />
-                                    <span>{formatDate(getEventDate(event))}</span>
+                                    <span>
+                                        {formatDate(event.event_date, 'Date not specified')}
+                                    </span>
                                 </div>
 
                                 <Link
@@ -332,7 +362,9 @@ function Events() {
 
                                 <div className='flex items-center gap-2 text-sm text-gray-600'>
                                     <MapPin className='h-4 w-4 shrink-0' />
-                                    <span>{event.university || 'University not specified'}</span>
+                                    <span>
+                                        {event.university || 'University not specified'}
+                                    </span>
                                 </div>
                             </article>
                         ))}
@@ -340,7 +372,11 @@ function Events() {
                 ) : (
                     <div className='rounded-xl bg-white py-16 text-center'>
                         <Search className='mx-auto h-10 w-10 text-gray-300' />
-                        <p className='mt-3 text-gray-500'>No events found.</p>
+
+                        <p className='mt-3 text-gray-500'>
+                            No events found.
+                        </p>
+
                         <button
                             type='button'
                             onClick={clearFilters}

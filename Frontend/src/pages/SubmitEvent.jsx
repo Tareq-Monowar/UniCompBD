@@ -20,6 +20,13 @@ const initialFormData = {
     facebook_link: ''
 }
 
+// Keep PostgreSQL DATE values as YYYY-MM-DD strings
+const getDateString = (value) => {
+    if (!value) return ''
+
+    return String(value).slice(0, 10)
+}
+
 function getList(data, key) {
     return data[key] || data.data?.[key] || data.data || []
 }
@@ -41,6 +48,10 @@ function SubmitEvent() {
     const [error, setError] = useState('')
     const [success, setSuccess] = useState('')
 
+    // ==========================================
+    // Load Universities, Categories and Event Data
+    // ==========================================
+
     useEffect(() => {
         const loadData = async () => {
             try {
@@ -54,7 +65,10 @@ function SubmitEvent() {
                     return
                 }
 
-                const [universityResponse, categoryResponse] = await Promise.all([
+                const [
+                    universityResponse,
+                    categoryResponse
+                ] = await Promise.all([
                     fetch(`${API_URL}/api/universities`),
                     fetch(`${API_URL}/api/categories`)
                 ])
@@ -63,16 +77,28 @@ function SubmitEvent() {
                 const categoryData = await categoryResponse.json()
 
                 if (!universityResponse.ok) {
-                    throw new Error(universityData.message || 'Could not load universities.')
+                    throw new Error(
+                        universityData.message ||
+                        'Could not load universities.'
+                    )
                 }
 
                 if (!categoryResponse.ok) {
-                    throw new Error(categoryData.message || 'Could not load categories.')
+                    throw new Error(
+                        categoryData.message ||
+                        'Could not load categories.'
+                    )
                 }
 
-                setUniversities(getList(universityData, 'universities'))
-                setCategories(getList(categoryData, 'categories'))
+                setUniversities(
+                    getList(universityData, 'universities')
+                )
 
+                setCategories(
+                    getList(categoryData, 'categories')
+                )
+
+                // Load existing event in edit mode
                 if (editId) {
                     const myEventsResponse = await fetch(
                         `${API_URL}/api/events/my-events`,
@@ -86,17 +112,26 @@ function SubmitEvent() {
                     const myEventsData = await myEventsResponse.json()
 
                     if (!myEventsResponse.ok) {
-                        throw new Error(myEventsData.message || 'Could not load your events.')
+                        throw new Error(
+                            myEventsData.message ||
+                            'Could not load your events.'
+                        )
                     }
 
-                    const myEvents = myEventsData.events || myEventsData.data?.events || []
+                    const myEvents =
+                        myEventsData.events ||
+                        myEventsData.data?.events ||
+                        []
 
                     const selectedEvent = myEvents.find(
-                        (event) => String(event.id) === String(editId)
+                        (event) =>
+                            String(event.id) === String(editId)
                     )
 
                     if (!selectedEvent) {
-                        throw new Error('Event not found or you are not allowed to edit it.')
+                        throw new Error(
+                            'Event not found or you are not allowed to edit it.'
+                        )
                     }
 
                     setFormData({
@@ -106,15 +141,32 @@ function SubmitEvent() {
                         category_id: String(selectedEvent.category_id || ''),
                         venue: selectedEvent.venue || '',
                         organizer: selectedEvent.organizer || '',
-                        event_date: String(selectedEvent.event_date || '').slice(0, 10),
-                        registration_start_date: String(selectedEvent.registration_start_date || '').slice(0, 10),
-                        registration_deadline: String(selectedEvent.registration_deadline || '').slice(0, 10),
-                        registration_link: selectedEvent.registration_link || '',
+
+                        // Keep date values as YYYY-MM-DD
+                        event_date: getDateString(
+                            selectedEvent.event_date
+                        ),
+
+                        registration_start_date: getDateString(
+                            selectedEvent.registration_start_date
+                        ),
+
+                        registration_deadline: getDateString(
+                            selectedEvent.registration_deadline
+                        ),
+
+                        registration_link:
+                            selectedEvent.registration_link || '',
+
                         contact: selectedEvent.contact || '',
-                        facebook_link: selectedEvent.facebook_link || ''
+
+                        facebook_link:
+                            selectedEvent.facebook_link || ''
                     })
 
-                    setExistingPoster(selectedEvent.poster_url || '')
+                    setExistingPoster(
+                        selectedEvent.poster_url || ''
+                    )
                 }
             } catch (err) {
                 setError(err.message)
@@ -126,6 +178,10 @@ function SubmitEvent() {
         loadData()
     }, [editId, navigate])
 
+    // ==========================================
+    // Handle Input Changes
+    // ==========================================
+
     const handleChange = (e) => {
         const { name, value } = e.target
 
@@ -134,6 +190,10 @@ function SubmitEvent() {
             [name]: value
         }))
     }
+
+    // ==========================================
+    // Handle Poster Upload
+    // ==========================================
 
     const handlePosterChange = (e) => {
         const file = e.target.files?.[0]
@@ -156,17 +216,37 @@ function SubmitEvent() {
         setPoster(file)
     }
 
+    // ==========================================
+    // Handle Form Submission
+    // ==========================================
+
     const handleSubmit = async (e) => {
         e.preventDefault()
 
         setError('')
         setSuccess('')
 
+        // Validate required dates
         if (
-            formData.registration_start_date > formData.registration_deadline ||
-            formData.registration_deadline > formData.event_date
+            !formData.event_date ||
+            !formData.registration_start_date ||
+            !formData.registration_deadline
         ) {
-            setError('Date order must be: Registration Start, Registration Deadline, Event Date.')
+            setError('Please provide all required dates.')
+            return
+        }
+
+        // Validate date order
+        // YYYY-MM-DD string comparison is safe here
+        if (
+            formData.registration_start_date >
+                formData.registration_deadline ||
+            formData.registration_deadline >
+                formData.event_date
+        ) {
+            setError(
+                'Date order must be: Registration Start, Registration Deadline, Event Date.'
+            )
             return
         }
 
@@ -174,9 +254,16 @@ function SubmitEvent() {
             setLoading(true)
 
             const token = localStorage.getItem('token')
+
+            if (!token) {
+                navigate('/login')
+                return
+            }
+
             const body = new FormData()
 
             Object.entries(formData).forEach(([key, value]) => {
+                // Date values are appended directly as YYYY-MM-DD
                 body.append(key, value)
             })
 
@@ -200,7 +287,9 @@ function SubmitEvent() {
             const data = await response.json()
 
             if (!response.ok) {
-                throw new Error(data.message || 'Could not save event.')
+                throw new Error(
+                    data.message || 'Could not save event.'
+                )
             }
 
             setSuccess(
@@ -225,6 +314,10 @@ function SubmitEvent() {
         }
     }
 
+    // ==========================================
+    // Page Loading
+    // ==========================================
+
     if (pageLoading) {
         return (
             <div className='flex min-h-100 items-center justify-center'>
@@ -235,6 +328,10 @@ function SubmitEvent() {
 
     const inputClass =
         'mt-2 w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
+
+    // ==========================================
+    // Main UI
+    // ==========================================
 
     return (
         <div className='mx-auto max-w-4xl px-4 py-8 sm:px-6'>
@@ -274,10 +371,13 @@ function SubmitEvent() {
                 onSubmit={handleSubmit}
                 className='space-y-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-8'
             >
+                {/* Event Title */}
+
                 <div>
                     <label className='text-sm font-semibold text-gray-700'>
                         Event Title *
                     </label>
+
                     <input
                         name='title'
                         value={formData.title}
@@ -288,10 +388,13 @@ function SubmitEvent() {
                     />
                 </div>
 
+                {/* Description */}
+
                 <div>
                     <label className='text-sm font-semibold text-gray-700'>
                         Description *
                     </label>
+
                     <textarea
                         name='description'
                         value={formData.description}
@@ -303,11 +406,14 @@ function SubmitEvent() {
                     />
                 </div>
 
+                {/* University and Category */}
+
                 <div className='grid gap-5 sm:grid-cols-2'>
                     <div>
                         <label className='text-sm font-semibold text-gray-700'>
                             University *
                         </label>
+
                         <select
                             name='uni_id'
                             value={formData.uni_id}
@@ -316,8 +422,12 @@ function SubmitEvent() {
                             required
                         >
                             <option value=''>Select University</option>
+
                             {universities.map((university) => (
-                                <option key={university.id} value={university.id}>
+                                <option
+                                    key={university.id}
+                                    value={university.id}
+                                >
                                     {university.name}
                                 </option>
                             ))}
@@ -328,6 +438,7 @@ function SubmitEvent() {
                         <label className='text-sm font-semibold text-gray-700'>
                             Category *
                         </label>
+
                         <select
                             name='category_id'
                             value={formData.category_id}
@@ -336,8 +447,12 @@ function SubmitEvent() {
                             required
                         >
                             <option value=''>Select Category</option>
+
                             {categories.map((category) => (
-                                <option key={category.id} value={category.id}>
+                                <option
+                                    key={category.id}
+                                    value={category.id}
+                                >
                                     {category.name}
                                 </option>
                             ))}
@@ -345,11 +460,14 @@ function SubmitEvent() {
                     </div>
                 </div>
 
+                {/* Venue and Organizer */}
+
                 <div className='grid gap-5 sm:grid-cols-2'>
                     <div>
                         <label className='text-sm font-semibold text-gray-700'>
                             Venue *
                         </label>
+
                         <input
                             name='venue'
                             value={formData.venue}
@@ -364,6 +482,7 @@ function SubmitEvent() {
                         <label className='text-sm font-semibold text-gray-700'>
                             Organizer
                         </label>
+
                         <input
                             name='organizer'
                             value={formData.organizer}
@@ -374,11 +493,29 @@ function SubmitEvent() {
                     </div>
                 </div>
 
+                {/* Event and Registration Dates */}
+
                 <div className='grid gap-5 sm:grid-cols-2'>
+                    <div>
+                        <label className='text-sm font-semibold text-gray-700'>
+                            Event Date *
+                        </label>
+
+                        <input
+                            type='date'
+                            name='event_date'
+                            value={formData.event_date}
+                            onChange={handleChange}
+                            className={inputClass}
+                            required
+                        />
+                    </div>
+
                     <div>
                         <label className='text-sm font-semibold text-gray-700'>
                             Registration Start Date *
                         </label>
+
                         <input
                             type='date'
                             name='registration_start_date'
@@ -393,6 +530,7 @@ function SubmitEvent() {
                         <label className='text-sm font-semibold text-gray-700'>
                             Registration Deadline *
                         </label>
+
                         <input
                             type='date'
                             name='registration_deadline'
@@ -404,24 +542,13 @@ function SubmitEvent() {
                     </div>
                 </div>
 
-                <div>
-                    <label className='text-sm font-semibold text-gray-700'>
-                        Event Date *
-                    </label>
-                    <input
-                        type='date'
-                        name='event_date'
-                        value={formData.event_date}
-                        onChange={handleChange}
-                        className={inputClass}
-                        required
-                    />
-                </div>
+                {/* Registration Link */}
 
                 <div>
                     <label className='text-sm font-semibold text-gray-700'>
                         Registration Link *
                     </label>
+
                     <input
                         type='url'
                         name='registration_link'
@@ -433,11 +560,14 @@ function SubmitEvent() {
                     />
                 </div>
 
+                {/* Contact and Facebook */}
+
                 <div className='grid gap-5 sm:grid-cols-2'>
                     <div>
                         <label className='text-sm font-semibold text-gray-700'>
                             Contact
                         </label>
+
                         <input
                             name='contact'
                             value={formData.contact}
@@ -451,6 +581,7 @@ function SubmitEvent() {
                         <label className='text-sm font-semibold text-gray-700'>
                             Facebook Link
                         </label>
+
                         <input
                             type='url'
                             name='facebook_link'
@@ -461,6 +592,8 @@ function SubmitEvent() {
                         />
                     </div>
                 </div>
+
+                {/* Event Poster */}
 
                 <div>
                     <label className='text-sm font-semibold text-gray-700'>
@@ -517,6 +650,8 @@ function SubmitEvent() {
                     )}
                 </div>
 
+                {/* Form Buttons */}
+
                 <div className='flex flex-col-reverse gap-3 border-t border-gray-100 pt-6 sm:flex-row sm:justify-end'>
                     <Link
                         to='/student/my-events'
@@ -531,7 +666,10 @@ function SubmitEvent() {
                         className='inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60'
                     >
                         {loading && (
-                            <LoaderCircle size={17} className='animate-spin' />
+                            <LoaderCircle
+                                size={17}
+                                className='animate-spin'
+                            />
                         )}
 
                         {loading

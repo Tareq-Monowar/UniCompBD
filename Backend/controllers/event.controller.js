@@ -1,7 +1,34 @@
+
 import pool from '../config/db.js'
 import {
     createEventApprovalNotifications
 } from '../services/notification.service.js'
+
+// ==========================================
+// Shared Date Validation
+// ==========================================
+
+const isValidDate = (value) => {
+    if (
+        typeof value !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(value)
+    ) {
+        return false
+    }
+
+    const [year, month, day] = value.split('-').map(Number)
+
+    const date = new Date(
+        Date.UTC(year, month - 1, day)
+    )
+
+    return (
+        date.getUTCFullYear() === year &&
+        date.getUTCMonth() === month - 1 &&
+        date.getUTCDate() === day
+    )
+}
+
 // ==========================================
 // 1. Create Event (Student)
 // ==========================================
@@ -57,20 +84,7 @@ export const createEvent = async (req, res) => {
             })
         }
 
-        // Validate date format: YYYY-MM-DD
-        const isValidDate = (value) => {
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-                return false
-            }
-
-            const date = new Date(`${value}T00:00:00Z`)
-
-            return (
-                !Number.isNaN(date.getTime()) &&
-                date.toISOString().slice(0, 10) === value
-            )
-        }
-
+        // Validate dates using shared helper
         if (
             !isValidDate(event_date) ||
             !isValidDate(registration_start_date) ||
@@ -94,7 +108,7 @@ export const createEvent = async (req, res) => {
             })
         }
 
-        // Poster uploaded through Multer (configured in a later step)
+        // Poster uploaded through Multer
         const posterUrl = req.file
             ? `/uploads/event-posters/${req.file.filename}`
             : null
@@ -283,30 +297,30 @@ export const getEventById = async (req, res) => {
 
         const result = await pool.query(
             `SELECT
-    e.id,
-    e.title,
-    e.description,
-    e.venue,
-    e.organizer,
-    e.event_date,
-    e.registration_start_date,
-    e.registration_deadline,
-    e.registration_link,
-    e.poster_url,
-    e.contact,
-    e.facebook_link,
-    e.status,
-    e.created_at,
-    c.id AS category_id,
-    c.name AS category,
-    u.id AS uni_id,
-    u.name AS university,
-    u.short_name AS university_short_name
-FROM events e
-LEFT JOIN categories c ON e.category_id = c.id
-LEFT JOIN universities u ON e.uni_id = u.id
-WHERE e.id = $1
-AND e.status = 'approved'`,
+                e.id,
+                e.title,
+                e.description,
+                e.venue,
+                e.organizer,
+                e.event_date,
+                e.registration_start_date,
+                e.registration_deadline,
+                e.registration_link,
+                e.poster_url,
+                e.contact,
+                e.facebook_link,
+                e.status,
+                e.created_at,
+                c.id AS category_id,
+                c.name AS category,
+                u.id AS uni_id,
+                u.name AS university,
+                u.short_name AS university_short_name
+             FROM events e
+             LEFT JOIN categories c ON e.category_id = c.id
+             LEFT JOIN universities u ON e.uni_id = u.id
+             WHERE e.id = $1
+             AND e.status = 'approved'`,
             [eventId]
         )
 
@@ -335,7 +349,6 @@ AND e.status = 'approved'`,
 // ==========================================
 // 4. Get Student's Own Events
 // ==========================================
-
 
 export const getMyEvents = async (req, res) => {
     try {
@@ -386,6 +399,7 @@ export const getMyEvents = async (req, res) => {
         })
     }
 }
+
 
 // ==========================================
 // 5. Get All Events for Admin
@@ -476,7 +490,6 @@ export const reviewEvent = async (req, res) => {
             })
         }
 
-        // Update event status first
         const result = await pool.query(
             `UPDATE events
              SET
@@ -508,7 +521,6 @@ export const reviewEvent = async (req, res) => {
             })
         }
 
-        // Create notifications after successful approval
         if (status === 'approved') {
             try {
                 const notificationResult =
@@ -531,7 +543,6 @@ export const reviewEvent = async (req, res) => {
             message: `Event ${status} successfully.`,
             event: result.rows[0]
         })
-
     } catch (error) {
         console.error('Review event error:', error)
 
@@ -604,21 +615,7 @@ export const updateMyEvent = async (req, res) => {
             })
         }
 
-        const isValidDate = (value) => {
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-                return false
-            }
-
-            const [year, month, day] = value.split('-').map(Number)
-            const date = new Date(Date.UTC(year, month - 1, day))
-
-            return (
-                date.getUTCFullYear() === year &&
-                date.getUTCMonth() === month - 1 &&
-                date.getUTCDate() === day
-            )
-        }
-
+        // Use the shared date validation helper
         if (
             !isValidDate(event_date) ||
             !isValidDate(registration_start_date) ||
@@ -640,7 +637,7 @@ export const updateMyEvent = async (req, res) => {
             })
         }
 
-        // Check ownership and get the existing poster.
+        // Check ownership and get the existing poster
         const existingResult = await pool.query(
             `SELECT id, poster_url
              FROM events
@@ -822,7 +819,6 @@ export const getAdminEventById = async (req, res) => {
 }
 
 
-
 // ==========================================
 // 10. Get Homepage Statistics (Public)
 // ==========================================
@@ -856,4 +852,3 @@ export const getHomeStats = async (req, res) => {
         })
     }
 }
-

@@ -12,14 +12,9 @@ import {
     LoaderCircle
 } from 'lucide-react'
 
+import { formatDate } from '../utils/dateUtils'
+
 const API_URL = import.meta.env.VITE_API_URL
-
-const formatDate = (value) => {
-    if (!value) return 'Not specified'
-
-    const [year, month, day] = String(value).slice(0, 10).split('-')
-    return `${day}-${month}-${year}`
-}
 
 function EventDetails() {
     const { id } = useParams()

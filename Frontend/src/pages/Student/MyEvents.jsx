@@ -11,14 +11,9 @@ import {
     LoaderCircle
 } from 'lucide-react'
 
+import { formatDate } from '../../utils/dateUtils'
+
 const API_URL = import.meta.env.VITE_API_URL
-
-const getDate = (value) => {
-    if (!value) return 'Not specified'
-
-    const [year, month, day] = String(value).slice(0, 10).split('-')
-    return `${day}-${month}-${year}`
-}
 
 const getStatusStyle = (status) => {
     const styles = {
@@ -124,6 +119,7 @@ function MyEvents() {
                     <h1 className='text-3xl font-bold text-gray-900'>
                         My Events
                     </h1>
+
                     <p className='mt-2 text-gray-500'>
                         Manage the events you have submitted.
                     </p>
@@ -205,12 +201,12 @@ function MyEvents() {
                                 <div className='mt-5 space-y-3 text-sm text-gray-600'>
                                     <div className='flex items-center gap-2'>
                                         <CalendarDays size={16} />
-                                        {getDate(event.event_date)}
+                                        {formatDate(event.event_date)}
                                     </div>
 
                                     <div className='flex items-center gap-2'>
                                         <Clock size={16} />
-                                        Deadline: {getDate(event.registration_deadline)}
+                                        Deadline: {formatDate(event.registration_deadline)}
                                     </div>
 
                                     <div className='flex items-center gap-2'>
@@ -239,6 +235,7 @@ function MyEvents() {
                                         ) : (
                                             <Trash2 size={16} />
                                         )}
+
                                         Delete
                                     </button>
                                 </div>

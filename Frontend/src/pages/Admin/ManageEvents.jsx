@@ -9,14 +9,9 @@ import {
     LoaderCircle
 } from 'lucide-react'
 
+import { formatDate } from '../../utils/dateUtils'
+
 const API_URL = import.meta.env.VITE_API_URL
-
-const getDate = (value) => {
-    if (!value) return 'N/A'
-
-    const [year, month, day] = String(value).slice(0, 10).split('-')
-    return `${day}-${month}-${year}`
-}
 
 function ManageEvents() {
     const [events, setEvents] = useState([])
@@ -215,7 +210,7 @@ function ManageEvents() {
                                     </td>
 
                                     <td className='px-5 py-4 text-gray-600'>
-                                        {getDate(event.event_date)}
+                                        {formatDate(event.event_date, 'N/A')}
                                     </td>
 
                                     <td className='px-5 py-4'>
@@ -259,7 +254,10 @@ function ManageEvents() {
                                             )}
 
                                             {processingId === event.id && (
-                                                <LoaderCircle size={16} className='animate-spin text-gray-500' />
+                                                <LoaderCircle
+                                                    size={16}
+                                                    className='animate-spin text-gray-500'
+                                                />
                                             )}
                                         </div>
                                     </td>
@@ -268,7 +266,10 @@ function ManageEvents() {
 
                             {filteredEvents.length === 0 && (
                                 <tr>
-                                    <td colSpan='6' className='px-5 py-12 text-center text-gray-500'>
+                                    <td
+                                        colSpan='6'
+                                        className='px-5 py-12 text-center text-gray-500'
+                                    >
                                         No events found.
                                     </td>
                                 </tr>
