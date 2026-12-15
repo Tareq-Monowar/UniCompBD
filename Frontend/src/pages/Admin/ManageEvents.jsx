@@ -195,10 +195,6 @@ function ManageEvents() {
                                         <p className='font-semibold text-gray-900'>
                                             {event.title}
                                         </p>
-
-                                        <p className='mt-1 text-xs text-gray-500'>
-                                            By {event.submitter_name || 'Student'}
-                                        </p>
                                     </td>
 
                                     <td className='px-5 py-4 text-gray-600'>
